@@ -1,0 +1,1800 @@
+[
+ {
+  "week": "Week 87",
+  "num": 87,
+  "start": "26 Dec",
+  "end": "1 Jan",
+  "theme": "(Awards week) Presented by Andy Malakul",
+  "films": [
+   {
+    "title": "A Separation",
+    "by": "",
+    "votes": null,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 88",
+  "num": 88,
+  "start": "2 Jan",
+  "end": "8 Jan",
+  "theme": "(Awards week) Presented by Scott Young",
+  "films": [
+   {
+    "title": "Eternity",
+    "by": "",
+    "votes": null,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 89",
+  "num": 89,
+  "start": "9 Jan",
+  "end": "15 Jan",
+  "theme": "New Beginnings & Fresh Starts (Happy New Year)",
+  "films": [
+   {
+    "title": "Mean Girls",
+    "by": "Scott",
+    "votes": 14,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Room",
+    "by": "Andy",
+    "votes": 12,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Begin Again",
+    "by": "Trung",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Blue Jasmine",
+    "by": "Bels",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 90",
+  "num": 90,
+  "start": "16 Jan",
+  "end": "22 Jan",
+  "theme": "Woody Allen",
+  "films": [
+   {
+    "title": "Crimes and Misdemeanours",
+    "by": "Scott",
+    "votes": 19,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Husbands and Wives",
+    "by": "Andy",
+    "votes": 12,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Coup de Chance",
+    "by": "Trung",
+    "votes": 12,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Annie Hall",
+    "by": "Bels",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Purple Rose of Cairo",
+    "by": "Camby",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 91",
+  "num": 91,
+  "start": "23 Jan",
+  "end": "29 Jan",
+  "theme": "Straya (Australia Day)",
+  "films": [
+   {
+    "title": "Wake in Fright",
+    "by": "Scott",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Walkabout",
+    "by": "Andy",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Australia",
+    "by": "Trung",
+    "votes": 7,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "The Dry",
+    "by": "Bels",
+    "votes": 10,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Looking for Alibrandi",
+    "by": "Camby",
+    "votes": 10,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 92",
+  "num": 92,
+  "start": "30 Jan",
+  "end": "5 Feb",
+  "theme": "Movies to watch with your kids (Back to School)",
+  "films": [
+   {
+    "title": "Fly Away Home",
+    "by": "Scott",
+    "votes": 20,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Labyrinth",
+    "by": "Camby",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "My Life as a Zucchini",
+    "by": "Andy",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Iron GIant",
+    "by": "Trung",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Pokemon: Detective Pikachu",
+    "by": "Bels",
+    "votes": 10,
+    "winner": false,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 93",
+  "num": 93,
+  "start": "6 Feb",
+  "end": "12 Feb",
+  "theme": "Action Sci-Fi & Fantasy",
+  "films": [
+   {
+    "title": "The Fifth Element",
+    "by": "Scott",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Stardust",
+    "by": "Camby",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Nirvana the Band the Show the Movie",
+    "by": "Andy",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Twelve Monkeys",
+    "by": "Trung",
+    "votes": 21,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Solaris (2002)",
+    "by": "Bels",
+    "votes": 12,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 94",
+  "num": 94,
+  "start": "13 Feb",
+  "end": "19 Feb",
+  "theme": "Movies to watch with your spouse (Valentine's Day)",
+  "films": [
+   {
+    "title": "Hamnet",
+    "by": "Scott",
+    "votes": 23,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Marriage Story",
+    "by": "Camby",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Flipped",
+    "by": "Andy",
+    "votes": 8,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "A Room with a View",
+    "by": "Trung",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Chungking Express",
+    "by": "Bels",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 95",
+  "num": 95,
+  "start": "20 Feb",
+  "end": "26 Feb",
+  "theme": "Lunar New Year (Best of Asian cinema)",
+  "films": [
+   {
+    "title": "Castaway on the Moon",
+    "by": "Scott",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Yi Yi",
+    "by": "Camby",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Comrade, Almost a Love Story",
+    "by": "Andy",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Stray Dogs",
+    "by": "Trung",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Left-Handed Girl",
+    "by": "Bels",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 96",
+  "num": 96,
+  "start": "27 Feb",
+  "end": "5 Mar",
+  "theme": "UK Cinema (BAFTA season)",
+  "films": [
+   {
+    "title": "The Favourite",
+    "by": "Scott",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "I Swear",
+    "by": "Camby",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "This Is England",
+    "by": "Andy",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Secrets & Lies",
+    "by": "Trung",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "All of Us Strangers",
+    "by": "Bels",
+    "votes": 19,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 97",
+  "num": 97,
+  "start": "6 Mar",
+  "end": "12 Mar",
+  "theme": "Indie Romance",
+  "films": [
+   {
+    "title": "Her",
+    "by": "Scott",
+    "votes": 13,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Control",
+    "by": "Camby",
+    "votes": 13,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "A Story of Yonosuke",
+    "by": "Andy",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Touch",
+    "by": "Trung",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Celeste & Jesse Forever",
+    "by": "Bels",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 98",
+  "num": 98,
+  "start": "13 Mar",
+  "end": "19 Mar",
+  "theme": "100th Week Celebration - Previous nominations redemption",
+  "films": [
+   {
+    "title": "Come and See",
+    "by": "Bels",
+    "votes": 20,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "The Deer Hunter",
+    "by": "Scott",
+    "votes": 19,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Solaris (1972)",
+    "by": "Camby",
+    "votes": 18,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Moonlight",
+    "by": "Andy",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Monsoon Wedding",
+    "by": "Trung",
+    "votes": 5,
+    "winner": false,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 99",
+  "num": 99,
+  "start": "20 Mar",
+  "end": "26 Mar",
+  "theme": "Oscar's review (Movies nominated at the 2026 Oscars)",
+  "films": [
+   {
+    "title": "It Was Just An Accident",
+    "by": "Bels",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Voice of Hind Rajab",
+    "by": "Scott",
+    "votes": 21,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Phantom Thread",
+    "by": "Camby",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Carlito's Way",
+    "by": "Andy",
+    "votes": 10,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Frankenstein (2025)",
+    "by": "Trung",
+    "votes": 11,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 100",
+  "num": 100,
+  "start": "27 Mar",
+  "end": "2 Apr",
+  "theme": "Humour, Satire & Social Critique (April Fools Day)",
+  "films": [
+   {
+    "title": "Nirvanna the Band the Show the Movie",
+    "by": "Bels",
+    "votes": 23,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Starship Troopers",
+    "by": "Scott",
+    "votes": 10,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Kung Fu Hustle",
+    "by": "Camby",
+    "votes": 12,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Triangle of Sadness",
+    "by": "Andy",
+    "votes": 18,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "One Cut of the Dead",
+    "by": "Trung",
+    "votes": 12,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 101",
+  "num": 101,
+  "start": "3 Apr",
+  "end": "9 Apr",
+  "theme": "Travel & Adventure Documentaries",
+  "films": [
+   {
+    "title": "Free Solo",
+    "by": "Bels",
+    "votes": 9,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Magellan",
+    "by": "Scott",
+    "votes": 10,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Burden of Dreams",
+    "by": "Camby",
+    "votes": 10,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Encounters at the End of thw World",
+    "by": "Andy",
+    "votes": 11,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 102",
+  "num": 102,
+  "start": "10 Apr",
+  "end": "16 Apr",
+  "theme": "Art-house films (World Art Day)",
+  "films": [
+   {
+    "title": "The Peanut Butter Falcon",
+    "by": "Bels",
+    "votes": 10,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Wild Strawberries",
+    "by": "Scott",
+    "votes": 12,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "The Holy Mountain",
+    "by": "Camby",
+    "votes": 11,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Sleep has her House",
+    "by": "Andy",
+    "votes": 7,
+    "winner": false,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 103",
+  "num": 103,
+  "start": "17 Apr",
+  "end": "23 Apr",
+  "theme": "Ryan Gosling in Space",
+  "films": [
+   {
+    "title": "Project Hail Mary",
+    "by": "Gosling",
+    "votes": null,
+    "winner": true,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 104",
+  "num": 104,
+  "start": "24 Apr",
+  "end": "30 Apr",
+  "theme": "Based on Books (World Book Day)",
+  "films": [
+   {
+    "title": "One Flew Over the Cuckoo's Nest",
+    "by": "Bels",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Pride & Prejudice",
+    "by": "Scott",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Better Days",
+    "by": "Camby",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "The Girl Who Kicked The Hornet's Nest",
+    "by": "Andy",
+    "votes": 13,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "A Room with a View",
+    "by": "Trung",
+    "votes": 13,
+    "winner": false,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 105",
+  "num": 105,
+  "start": "1 May",
+  "end": "7 May",
+  "theme": "Creature Features",
+  "films": [
+   {
+    "title": "The Bride",
+    "by": "Bels",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Alien: Romulus",
+    "by": "Scott",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "The Fly",
+    "by": "Camby",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Host",
+    "by": "Andy",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Descent",
+    "by": "Trung",
+    "votes": 12,
+    "winner": false,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 106",
+  "num": 106,
+  "start": "8 May",
+  "end": "14 May",
+  "theme": "Sport and Fitness",
+  "films": [
+   {
+    "title": "42",
+    "by": "Scott",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Pumping Iron",
+    "by": "Camby",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Greatest Game Ever Played",
+    "by": "Andy",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Way Back",
+    "by": "Trung",
+    "votes": 10,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Raging Bull",
+    "by": "Bels",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 107",
+  "num": 107,
+  "start": "15 May",
+  "end": "21 May",
+  "theme": "Cannes winners (Cannes Film Festival)",
+  "films": [
+   {
+    "title": "Decision to Leave",
+    "by": "Scott",
+    "votes": 23,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Barton Fink",
+    "by": "Camby",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Close",
+    "by": "Andy",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Ilo Ilo",
+    "by": "Trung",
+    "votes": 7,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Poetry",
+    "by": "Bels",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 108",
+  "num": 108,
+  "start": "22 May",
+  "end": "28 May",
+  "theme": "Festa della Repubblica (Italian film week)",
+  "films": [
+   {
+    "title": "There's Still Tomorrow",
+    "by": "Scott",
+    "votes": 17,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "8 1/2",
+    "by": "Camby",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "La Grazia",
+    "by": "Andy",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Last Emperor",
+    "by": "Trung",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Once Upon A Time in the West",
+    "by": "Bels",
+    "votes": 13,
+    "winner": false,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 109",
+  "num": 109,
+  "start": "29 May",
+  "end": "4 Jun",
+  "theme": "Anthony Hopkins",
+  "films": [
+   {
+    "title": "Legends of the Fall",
+    "by": "Scott",
+    "votes": 20,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "The Elephant Man",
+    "by": "Camby",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "One Life",
+    "by": "Andy",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Two Popes",
+    "by": "Trung",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Meet Joe Black",
+    "by": "Bels",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 110",
+  "num": 110,
+  "start": "5 Jun",
+  "end": "11 Jun",
+  "theme": "Films from the year you were born",
+  "films": [
+   {
+    "title": "Dirty Dancing",
+    "by": "Scott",
+    "votes": 8,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Matewan",
+    "by": "Camby",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Color of Money",
+    "by": "Andy",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Golden Child",
+    "by": "Trung",
+    "votes": 8,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Empire of the Sun",
+    "by": "Bels",
+    "votes": 16,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 111",
+  "num": 111,
+  "start": "12 Jun",
+  "end": "18 Jun",
+  "theme": "Pilipino pride (To celebrate The Philippines Independence day)",
+  "films": [
+   {
+    "title": "Birdshot",
+    "by": "Scott",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Magellan",
+    "by": "Camby",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "John Denver Trending",
+    "by": "Andy",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Ilo Ilo",
+    "by": "Trung",
+    "votes": 9,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "On The Job",
+    "by": "Bels",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 112",
+  "num": 112,
+  "start": "19 Jun",
+  "end": "25 Jun",
+  "theme": "Unity & the Power of Sport (Olympic Day)",
+  "films": [
+   {
+    "title": "Eight Men Out",
+    "by": "Scott",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Coach Carter",
+    "by": "Camby",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Eddie the Eagle",
+    "by": "Andy",
+    "votes": 10,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "I, Tonya",
+    "by": "Trung",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Raging Bull",
+    "by": "Bels",
+    "votes": 19,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 113",
+  "num": 113,
+  "start": "26 Jun",
+  "end": "2 Jul",
+  "theme": "Classic Action & Adventure",
+  "films": [
+   {
+    "title": "The Taking of Pelham One Two Three (1974)",
+    "by": "Scott",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "The Guns of Navarone",
+    "by": "Camby",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Akira",
+    "by": "Andy",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Straight Story",
+    "by": "Trung",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Three Musketeers (1993)",
+    "by": "Bels",
+    "votes": 9,
+    "winner": false,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 114",
+  "num": 114,
+  "start": "3 Jul",
+  "end": "9 Jul",
+  "theme": "Foreign Action & Adventure",
+  "films": [
+   {
+    "title": "Pan’s Labyrinth",
+    "by": "Scott",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "The Furious",
+    "by": "Camby",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Sirat",
+    "by": "Andy",
+    "votes": 12,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Armour of God",
+    "by": "Trung",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Seven Samurai",
+    "by": "Bels",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 115",
+  "num": 115,
+  "start": "10 Jul",
+  "end": "16 Jul",
+  "theme": "Action Thrillers",
+  "films": [
+   {
+    "title": "Thelma & Louise",
+    "by": "Scott",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Furious",
+    "by": "Camby",
+    "votes": 20,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "It Was Just An Accident",
+    "by": "Andy",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "They Will Kill You",
+    "by": "Trung",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "The Untouchables",
+    "by": "Bels",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 116",
+  "num": 116,
+  "start": "17 Jul",
+  "end": "23 Jul",
+  "theme": "Viva Le France (Celebration of French Cinema coinciding with Bastille Day)",
+  "films": [
+   {
+    "title": "Anatomy of a Fall",
+    "by": "Scott",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Le Samouraï",
+    "by": "Camby",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Rust and Bone",
+    "by": "Andy",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Father of My Children",
+    "by": "Trung",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "A Prophet",
+    "by": "Bels",
+    "votes": 19,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 117",
+  "num": 117,
+  "start": "24 Jul",
+  "end": "30 Jul",
+  "theme": "Viola Davis",
+  "films": [
+   {
+    "title": "Doubt",
+    "by": "Scott",
+    "votes": 18,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Woman King",
+    "by": "Camby",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Help",
+    "by": "Andy",
+    "votes": 11,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Kung Fu Panda 4",
+    "by": "Trung",
+    "votes": 9,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Fences",
+    "by": "Bels",
+    "votes": 20,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 118",
+  "num": 118,
+  "start": "31 Jul",
+  "end": "6 Aug",
+  "theme": "Friendship, Solidarity & Chosen Family (International Friendship Day)",
+  "films": [
+   {
+    "title": "Thelma & Louise",
+    "by": "Scott",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Boyz n the Hood",
+    "by": "Camby",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Sing Sing",
+    "by": "Andy",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "All We Imagine as Light",
+    "by": "Trung",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Sideways",
+    "by": "Bels",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 119",
+  "num": 119,
+  "start": "7 Aug",
+  "end": "13 Aug",
+  "theme": "2000 Films",
+  "films": [
+   {
+    "title": "The Perfect Storm",
+    "by": "Scott",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Sexy Beast",
+    "by": "Camby",
+    "votes": 10,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "The Up in Smoke Tour",
+    "by": "Andy",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Traffic",
+    "by": "Trung",
+    "votes": 19,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "O Brother, Where Art Thou?",
+    "by": "Bels",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 121",
+  "num": 121,
+  "start": "21 Aug",
+  "end": "27 Aug",
+  "theme": "Humanitarian Stories & Compassion (World Humanitarian Day)",
+  "films": [
+   {
+    "title": "The Straight Story",
+    "by": "Scott",
+    "votes": 17,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Aftersun",
+    "by": "Camby",
+    "votes": 14,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "The Darjeeling Limited",
+    "by": "Andy",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Monsoon Wedding",
+    "by": "Trung",
+    "votes": 14,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Lion",
+    "by": "Bels",
+    "votes": 14,
+    "winner": false,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 122",
+  "num": 122,
+  "start": "28 Aug",
+  "end": "3 Sep",
+  "theme": "Venice winners (Venice Film Festival) Popcorn Week",
+  "films": [
+   {
+    "title": "True Romance",
+    "by": "Scott",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Hard Boiled",
+    "by": "Camby",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Over Your Dead Body",
+    "by": "Andy",
+    "votes": 16,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Rip",
+    "by": "Trung",
+    "votes": 12,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Spiderman: Brand New Day",
+    "by": "Bels",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 123",
+  "num": 123,
+  "start": "4 Sep",
+  "end": "10 Sep",
+  "theme": "Terror, Fear & the Aftermath (Remembering 9/11)",
+  "films": [
+   {
+    "title": "Hunger",
+    "by": "Scott",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Utøya: July 22",
+    "by": "Camby",
+    "votes": 20,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Hotel Mumbai",
+    "by": "Andy",
+    "votes": 22,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Cloverfield",
+    "by": "Trung",
+    "votes": 10,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Extremely Loud & Incredibly Close",
+    "by": "Bels",
+    "votes": 11,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 125",
+  "num": 125,
+  "start": "18 Sep",
+  "end": "24 Sep",
+  "theme": "Venice winners (Venice Film Festival)",
+  "films": [
+   {
+    "title": "Michael Collins",
+    "by": "Scott",
+    "votes": 13,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Fireworks",
+    "by": "Camby",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Vagabond",
+    "by": "Andy",
+    "votes": 13,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Monsoon Wedding",
+    "by": "Bels",
+    "votes": 13,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 128",
+  "num": 128,
+  "start": "9 Oct",
+  "end": "15 Oct",
+  "theme": "Self care, mental health and inner battles (World Mental Health Day)",
+  "films": [
+   {
+    "title": "Antwone Fisher",
+    "by": "Scott",
+    "votes": 15,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Perfect Blue",
+    "by": "Camby",
+    "votes": 12,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Moonlight",
+    "by": "Andy",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Silver Linings Playbook",
+    "by": "Bels",
+    "votes": 8,
+    "winner": false,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 130",
+  "num": 130,
+  "start": "23 Oct",
+  "end": "29 Oct",
+  "theme": "Military Action & Adventure",
+  "films": [
+   {
+    "title": "The Man from U.N.C.L.E.",
+    "by": "Scott",
+    "votes": 13,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "The Dirty Dozen",
+    "by": "Camby",
+    "votes": 13,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Beasts of No Nation",
+    "by": "Andy",
+    "votes": 13,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Sisu",
+    "by": "Trung",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "13 Assassins",
+    "by": "Bels",
+    "votes": 22,
+    "winner": true,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 131",
+  "num": 131,
+  "start": "30 Oct",
+  "end": "5 Nov",
+  "theme": "Horror (Halloween)",
+  "films": [
+   {
+    "title": "The Devils",
+    "by": "Scott",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Rosemary’s Baby",
+    "by": "Camby",
+    "votes": 18,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Possessor",
+    "by": "Andy",
+    "votes": 12,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "His House",
+    "by": "Trung",
+    "votes": 13,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Halloween",
+    "by": "Bels",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 132",
+  "num": 132,
+  "start": "6 Nov",
+  "end": "12 Nov",
+  "theme": "Remembrance Day (films about WWII)",
+  "films": [
+   {
+    "title": "The Ascent",
+    "by": "Scott",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Army of Shadows",
+    "by": "Camby",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "The Winter War",
+    "by": "Andy",
+    "votes": 11,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Son of Saul",
+    "by": "Trung",
+    "votes": 19,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Letters from Iwo Jima",
+    "by": "Bels",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 133",
+  "num": 133,
+  "start": "13 Nov",
+  "end": "19 Nov",
+  "theme": "Odyssey Week",
+  "films": [
+   {
+    "title": "The Odyssey",
+    "by": "",
+    "votes": null,
+    "winner": true,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 134",
+  "num": 134,
+  "start": "20 Nov",
+  "end": "26 Nov",
+  "theme": "You Can See Everything Week",
+  "films": [
+   {
+    "title": "You Can See Everything",
+    "by": "",
+    "votes": null,
+    "winner": true,
+    "loser": true
+   }
+  ]
+ },
+ {
+  "week": "Week 135",
+  "num": 135,
+  "start": "27 Nov",
+  "end": "3 Dec",
+  "theme": "Japanese Film Day (commemorating the first public film screening in Japan in 1896)",
+  "films": [
+   {
+    "title": "Rashomon",
+    "by": "Scott",
+    "votes": 19,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "The Mourning Forest",
+    "by": "Camby",
+    "votes": 15,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Tokyo Story",
+    "by": "Andy",
+    "votes": 10,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "Monster",
+    "by": "Trung",
+    "votes": 17,
+    "winner": false,
+    "loser": false
+   },
+   {
+    "title": "Shin Godzilla",
+    "by": "Bels",
+    "votes": 14,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ },
+ {
+  "week": "Week 136",
+  "num": 136,
+  "start": "4 Dec",
+  "end": "10 Dec",
+  "theme": "Political thrillers, investigative journalism, social justice, ethical dilemmas (International Anti-Corruption Day)",
+  "films": [
+   {
+    "title": "Erin Brockovich",
+    "by": "Scott",
+    "votes": 9,
+    "winner": false,
+    "loser": true
+   },
+   {
+    "title": "The Post",
+    "by": "Camby",
+    "votes": 15,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Virunga",
+    "by": "Andy",
+    "votes": 15,
+    "winner": true,
+    "loser": false
+   },
+   {
+    "title": "Argo",
+    "by": "Bels",
+    "votes": 12,
+    "winner": false,
+    "loser": false
+   }
+  ]
+ }
+]

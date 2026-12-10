@@ -1,0 +1,39 @@
+# Film Club Awards 2026
+
+A small site for the Film Club End of Year Awards. Members pick their name, nominate films per category, then rank the locked shortlist. Scott (admin) locks categories and reveals results on the night.
+
+## How it works
+
+1. **Nominate.** Each member adds up to 3 nominations per category: 2026 films are suggested, and free text is fine. Duplicates are merged, and nobody sees who nominated what.
+2. **Lock.** In Admin, Scott locks a category once everyone has had a go. The nominations become the shortlist. Nominating gives no votes and no extra weight.
+3. **Vote.** Everyone ranks the *whole* shortlist, including films they didn't nominate.
+4. **Reveal.** In Admin, reveal each category one place at a time (3rd, 2nd, winner). Everyone's Results tab refreshes by itself.
+
+### Scoring
+
+Borda ranked scoring. With N nominees, a #1 ranking earns N−1 points, #2 earns N−2, and so on down to 0 for last. Most points wins. A tie on points goes to whoever has more #1 votes, then more #2 votes, and so on. The full results also show who would have won under instant-runoff, for comparison.
+
+## Deploy on Railway
+
+1. In your Railway project: **New → GitHub Repo →** `sc0tty101/film-club-awards`.
+2. **New → Database → PostgreSQL** in the same project.
+3. On the app service, go to **Variables** and add:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (a reference to the database)
+   - `ADMIN_PIN` = any PIN you like
+4. Under **Settings → Networking**, click **Generate Domain** and share that link with the club.
+
+Tables are created on first start. Every push to `main` redeploys.
+
+Optional variables: `MEMBERS` (comma-separated, default `Andy,Bels,Camby,Scott,Trung`), `MAX_NOMINATIONS` (default 3), and `PGSSL=1` if you connect over Postgres's public URL.
+
+## Data
+
+`data/films-2026.json` is a snapshot of the 2026 weeks (Week 87 to 136) from the Film Club sheet, taken on 10 Dec 2026. Films watched after that can be added from Admin. The categories and non-voting awards are listed in `lib/config.js`. They're added to the database on first start, and existing rows are never overwritten.
+
+## Local
+
+```
+npm install
+DATABASE_URL=postgres://localhost/fca ADMIN_PIN=1234 npm start
+npm test
+```

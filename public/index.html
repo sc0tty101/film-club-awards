@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Film Club Awards 2026</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="eyebrow">The Official Weekly Film Club</span>
+      <h1>2026 Annual Film Club Awards</h1>
+    </div>
+    <label class="who">
+      <span>I am</span>
+      <select id="member"><option value="">pick your name…</option></select>
+    </label>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button data-tab="nominate" class="active">1 · Nominate</button>
+    <button data-tab="vote">2 · Vote</button>
+    <button data-tab="results">Results</button>
+    <button data-tab="admin" class="admin-tab">Admin</button>
+  </nav>
+
+  <main>
+    <section id="tab-nominate" class="tab active">
+      <p class="intro">Throw up to <b id="max-noms">3</b> nominations into any open category: films from the year, or type anything. Nobody sees who nominated what. Nominating doesn't count as a vote: once Scott locks a category, everyone ranks the whole shortlist.</p>
+      <div id="nominate-list" class="cards"></div>
+    </section>
+
+    <section id="tab-vote" class="tab">
+      <p class="intro">Rank every nominee from best (top) to worst. Drag them, or use the arrows. With N nominees your #1 gets N−1 points and your last gets 0. Most points wins; a tie goes to whoever has more #1 votes. You can change your ranking until voting closes.</p>
+      <div id="vote-list" class="cards"></div>
+    </section>
+
+    <section id="tab-results" class="tab">
+      <div id="results-list" class="cards"></div>
+    </section>
+
+    <section id="tab-admin" class="tab">
+      <div id="admin-login" class="card narrow">
+        <h2>Admin</h2>
+        <p>Enter the admin PIN to lock categories and reveal results.</p>
+        <form id="pin-form" class="row">
+          <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+          <button type="submit">Unlock</button>
+        </form>
+      </div>
+      <div id="admin-panel" hidden></div>
+    </section>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "film-club-awards",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Film Club End of Year Awards 2026: nominations, ranked voting and results",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}
