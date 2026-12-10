@@ -37,3 +37,5 @@ npm install
 DATABASE_URL=postgres://localhost/fca ADMIN_PIN=1234 npm start
 npm test
 ```
+
+Railway builds from the `Dockerfile` (Node 22 on Alpine, `npm ci`), so the build doesn't depend on Railpack.
