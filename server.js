@@ -492,6 +492,33 @@ app.post(
   })
 );
 
+// Back to the starting point: clears every nomination, shortlist, vote, lock
+// and reveal. Keeps categories, the film list and the non-voting award text
+// (those awards are just hidden again).
+app.post(
+  '/api/admin/reset',
+  requireAdmin,
+  wrap(async (req, res) => {
+    if (req.body.confirm !== 'RESET') return res.status(400).json({ error: 'Type RESET to confirm' });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM ballots');
+      await client.query('DELETE FROM nominees');
+      await client.query('DELETE FROM nominations');
+      await client.query("UPDATE categories SET phase = 'nominating', reveal_stage = 0");
+      await client.query('UPDATE manual_awards SET revealed = FALSE');
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+    res.json({ ok: true });
+  })
+);
+
 app.post(
   '/api/admin/films',
   requireAdmin,

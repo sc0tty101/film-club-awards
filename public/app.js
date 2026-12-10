@@ -637,6 +637,24 @@ async function renderAdmin() {
         h('button', { type: 'submit' }, 'Add film')
       )
     ),
+    h('h2.section-title', 'Start over'),
+    h(
+      'div.card',
+      h('p.blurb', 'Wipes every nomination, vote, lock and reveal, and puts all categories back to taking nominations. Categories, the films list and the non-voting award text are kept.'),
+      h(
+        'button.danger',
+        {
+          onclick: () => {
+            const typed = prompt('This deletes all nominations and votes and cannot be undone. Type RESET to confirm.');
+            if (typed === null) return;
+            if (typed.trim().toUpperCase() !== 'RESET') return toast('Not reset: you need to type RESET', true);
+            drafts.clear();
+            adminAction('POST', '/api/admin/reset', { confirm: 'RESET' }, 'Everything is back to the start');
+          },
+        },
+        'Reset everything'
+      )
+    ),
     h('p', h('button.ghost', { onclick: () => { sessionStorage.removeItem('adminPin'); renderAdmin(); } }, 'Lock admin'))
   );
 }
