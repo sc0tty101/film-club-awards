@@ -92,7 +92,6 @@ button:disabled { opacity: .45; cursor: not-allowed; }
 .place.p1 .name { font-family: Georgia, serif; font-size: 22px; color: var(--gold-2); }
 .place.p2 { border-color: var(--silver); }
 .place.p3 { border-color: var(--bronze); }
-.place.hidden .name { color: var(--muted); letter-spacing: .2em; }
 .place .score { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .reveal-in { animation: reveal .7s ease-out; }
 @keyframes reveal { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }

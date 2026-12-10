@@ -378,8 +378,6 @@ function podiumView(r, key) {
   return h(
     'div.podium',
     r.podium.map((p, i) => {
-      if (p.hidden)
-        return h('div.place.hidden.p' + (i + 1), h('span.medal', MEDALS[i]), h('span.name', '? ? ?'));
       const fresh = key && !revealedSeen.has(key + ':' + i);
       if (key) revealedSeen.add(key + ':' + i);
       return h(
@@ -448,7 +446,7 @@ async function renderResults() {
   box.replaceChildren(
     ...(cards.length
       ? cards
-      : [h('div.card', h('p.empty', 'No results revealed yet. They appear here, place by place, on awards night.'))])
+      : [h('div.card', h('p.empty', 'No results revealed yet. They appear here on awards night.'))])
   );
 }
 
@@ -479,7 +477,6 @@ async function adminAction(method, url, body, msg) {
 }
 
 const PHASE_TEXT = { nominating: 'Taking nominations', voting: 'Voting open', closed: 'Voting closed' };
-const STAGE_TEXT = ['Hidden', '3rd shown', '2nd shown', 'Winner shown'];
 
 async function renderAdmin() {
   if (!sessionStorage.getItem('adminPin')) {
@@ -570,19 +567,20 @@ async function renderAdmin() {
         ),
         h(
           'div.row',
-          h('span.who-list', 'Reveal: ' + STAGE_TEXT[cat.revealStage] + ' '),
-          h('button.ghost.small', { disabled: cat.revealStage === 0, onclick: () => adminAction('POST', `/api/admin/categories/${cat.id}/reveal`, { stage: cat.revealStage - 1 }) }, '◀ Back'),
-          h(
-            'button.small',
-            {
-              disabled: !r || cat.revealStage >= r.podiumSize || r.ballots === 0,
-              onclick: () => {
-                if (cat.revealStage === 0 && cat.phase === 'voting' && !confirm('Revealing closes voting for this category. Go ahead?')) return;
-                adminAction('POST', `/api/admin/categories/${cat.id}/reveal`, { stage: cat.revealStage + 1 }, 'Revealed');
-              },
-            },
-            r && cat.revealStage < r.podiumSize ? `Reveal ${['3rd', '2nd', 'winner'][3 - r.podiumSize + cat.revealStage]} ▶` : 'All revealed'
-          )
+          cat.revealStage > 0
+            ? h('button.ghost', { onclick: () => adminAction('POST', `/api/admin/categories/${cat.id}/reveal`, { revealed: false }, 'Hidden again') }, 'Hide results')
+            : h(
+                'button',
+                {
+                  disabled: !r || r.ballots === 0,
+                  onclick: () => {
+                    if (cat.phase === 'voting' && !confirm(`Reveal ${cat.name}? This closes voting for this category.`)) return;
+                    adminAction('POST', `/api/admin/categories/${cat.id}/reveal`, { revealed: true }, 'Revealed');
+                  },
+                },
+                'Reveal results'
+              ),
+          cat.revealStage > 0 ? h('span.status-ok', 'Revealed to everyone') : null
         ),
         r && r.ballots
           ? h('details', h('summary', 'Peek at the results (only you can see this)'), podiumView(r), fullTable(r))

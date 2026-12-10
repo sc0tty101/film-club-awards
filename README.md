@@ -1,13 +1,13 @@
 # Film Club Awards 2026
 
-A small site for the Film Club End of Year Awards. Members pick their name, nominate films per category, then rank the locked shortlist. Scott (admin) locks categories and reveals results on the night.
+A small site for the Film Club End of Year Awards. Members pick their name, nominate films per category, then rank the locked shortlist. Scott (admin) locks categories and reveals each category's results on the night.
 
 ## How it works
 
 1. **Nominate.** Each member adds up to 3 nominations per category: 2026 films are suggested, and free text is fine. Duplicates are merged, and nobody sees who nominated what.
 2. **Lock.** In Admin, Scott locks a category once everyone has had a go. The nominations become the shortlist. Nominating gives no votes and no extra weight.
 3. **Vote.** Everyone ranks the *whole* shortlist, including films they didn't nominate.
-4. **Reveal.** In Admin, reveal each category one place at a time (3rd, 2nd, winner). Everyone's Results tab refreshes by itself.
+4. **Reveal.** In Admin, press Reveal on a category to show its whole podium and full results at once. Everyone's Results tab refreshes by itself.
 
 ### Scoring
 

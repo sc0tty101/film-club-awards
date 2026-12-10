@@ -149,9 +149,8 @@ function suggestions(extra) {
   return { winner: sort(winners), any: sort(any), loser: sort(losers), week: weeks, text: [] };
 }
 
-// Results for one category. stage counts how much of the podium is public:
-// with a podium of P places, stage s shows places P-s+1 .. P (3rd, then 2nd,
-// then the winner). Once the winner is out, the full table is shown too.
+// Results for one category. A category is either hidden or fully revealed
+// (podium, full table and the instant-runoff comparison all at once).
 async function categoryResults(cat, { full = false } = {}) {
   const { rows: nominees } = await pool.query(
     'SELECT id, label FROM nominees WHERE category_id = $1 ORDER BY id',
@@ -167,15 +166,11 @@ async function categoryResults(cat, { full = false } = {}) {
   const table = borda(ids, rankings).map((r) => ({ ...r, label: labels.get(r.id) }));
   const irv = instantRunoff(ids, rankings);
   const podiumSize = Math.min(3, table.length);
-  const stage = full ? podiumSize : Math.min(cat.reveal_stage, podiumSize);
-  const complete = stage >= podiumSize && podiumSize > 0;
-  const podium = table.slice(0, podiumSize).map((r, i) =>
-    i >= podiumSize - stage ? r : { hidden: true, place: i + 1 }
-  );
+  const complete = (full || cat.reveal_stage > 0) && podiumSize > 0;
+  const podium = complete ? table.slice(0, podiumSize) : [];
   return {
     ballots: rankings.length,
     podiumSize,
-    stage,
     complete,
     podium,
     table: complete ? table : null,
@@ -416,7 +411,7 @@ app.post(
   '/api/admin/categories/:id/reveal',
   requireAdmin,
   wrap(async (req, res) => {
-    const stage = Math.max(0, Math.min(3, Number(req.body.stage) || 0));
+    const stage = req.body.revealed ? 1 : 0;
     // Revealing closes voting, so the result cannot shift after it is shown.
     const { rowCount } = await pool.query(
       `UPDATE categories SET reveal_stage = $2,
