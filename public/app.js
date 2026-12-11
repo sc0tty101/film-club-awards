@@ -48,7 +48,8 @@ async function api(method, url, body, admin) {
 
 let state = null;
 let member = localStorage.getItem('member') || '';
-let tab = location.hash.slice(1) || 'nominate';
+// /stats is the shareable link; with no link the site opens on Stats until voting opens.
+let tab = location.hash.slice(1) || (location.pathname.replace(/\/+$/, '') === '/stats' ? 'stats' : '');
 // Unsaved ranking edits, per category id, so a refresh does not undo dragging.
 const drafts = new Map();
 const revealedSeen = new Set(JSON.parse(sessionStorage.getItem('revealedSeen') || '[]'));
@@ -69,6 +70,8 @@ async function load({ poll = false } = {}) {
   if (poll && key === stateKey && !metaChanged) return;
   state = next;
   stateKey = key;
+  document.body.classList.toggle('voting-closed', !state.votingOpen);
+  $('#nav-voting-label').textContent = state.votingOpen ? 'Awards' : 'Awards · not open yet';
   renderMemberSelect();
   renderHero();
   $('#max-noms').textContent = state.maxNominations;
@@ -323,9 +326,25 @@ function combo(cat, input, submit) {
 
 // Nominate tab (voted awards) and Showcase tab share this. Showcase cards
 // stay listed after submissions close, to show the entries once revealed.
+// Shown in place of nominating and voting until Scott opens them.
+function votingClosed(box) {
+  if (state.votingOpen) return false;
+  box.replaceChildren(
+    h(
+      'div.closed-panel',
+      h('p.eyebrow', 'Not open yet'),
+      h('h3', "Voting isn't open yet. ", h('span.serif', 'Scott will unlock it soon.')),
+      h('p', 'Nominations, votes and the showcase open together when the awards start. In the meantime, have a look through the year in Stats.'),
+      h('p', h('button.ghost', { onclick: () => showTab('stats') }, 'See the Stats'))
+    )
+  );
+  return true;
+}
+
 function renderNominate(mode = 'vote') {
   const showcase = mode === 'showcase';
   const box = $(showcase ? '#showcase-list' : '#nominate-list');
+  if (votingClosed(box)) return;
   if (needName(box)) return;
   const open = state.categories.filter((c) => (c.mode || 'vote') === mode && (showcase || c.phase === 'nominating'));
   if (!open.length) {
@@ -584,6 +603,7 @@ function ballotComplete(cat) {
 
 function renderVote() {
   const box = $('#vote-list');
+  if (votingClosed(box)) return;
   if (needName(box)) return;
   const cats = state.categories.filter((c) => (c.mode || 'vote') === 'vote' && (c.phase === 'voting' || c.phase === 'closed'));
   if (!cats.length) {
@@ -814,22 +834,86 @@ function tile(value, label, opts = {}) {
 }
 
 // Ranked horizontal bars, one hue; the leader is emphasised and the rest recede.
-function bars(rows, { format = String, sub, img, max } = {}) {
+// Films behind a stats row: poster, title, year and whether it won its week.
+const winnerTitles = () => new Set(((state && state.weeks) || []).flatMap((w) => w.winners.map(norm)));
+function filmList(titles) {
+  const won = winnerTitles();
+  return h(
+    'ul.film-list',
+    titles.map((raw) => {
+      // Award entries read "Film (Award)": look the film up without the award.
+      const tag = raw.match(/^(.*) \(([^()]*)\)$/);
+      const m = metaFor(raw) || (tag && metaFor(tag[1]));
+      const title = m || !tag ? raw : tag[1];
+      const note = tag && metaFor(tag[1]) ? tag[2] : null;
+      const name = tag && metaFor(tag[1]) ? tag[1] : raw;
+      return h(
+        'li',
+        m && m.poster ? h('img.fl-poster', { src: IMG + 'w92' + m.poster, alt: '', loading: 'lazy' }) : h('span.fl-poster.blank', { 'aria-hidden': 'true' }),
+        h(
+          'span.fl-text',
+          h('span.fl-title', name),
+          h(
+            'span.sub',
+            [m && m.year ? String(m.year) : null, m && m.director ? m.director : null, note].filter(Boolean).join(' · ')
+          )
+        ),
+        won.has(norm(name)) ? h('span.fl-won', 'Won') : null,
+        m && m.tmdbId
+          ? h('a.fl-link', { href: `https://www.themoviedb.org/movie/${m.tmdbId}`, target: '_blank', rel: 'noopener', 'aria-label': `${name} on TMDB` }, '↗')
+          : null
+      );
+    })
+  );
+}
+
+// Make a row open a list of its films underneath. Several rows can be open at once.
+function expandable(row, films) {
+  if (!films || !films.length) return row;
+  const id = 'fl-' + Math.random().toString(36).slice(2, 9);
+  const panel = h('div.fl-panel', { id, hidden: true });
+  row.classList.add('can-open');
+  row.setAttribute('role', 'button');
+  row.setAttribute('tabindex', '0');
+  row.setAttribute('aria-expanded', 'false');
+  row.setAttribute('aria-controls', id);
+  row.append(h('span.chev', { 'aria-hidden': 'true' }));
+  const toggle = () => {
+    const open = row.getAttribute('aria-expanded') !== 'true';
+    if (open && !panel.firstChild) panel.append(filmList(films));
+    row.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
+  };
+  row.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;
+    toggle();
+  });
+  row.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggle();
+    }
+  });
+  return h('div.bar-item', row, panel);
+}
+
+function bars(rows, { format = String, sub, img, max, films, wrap } = {}) {
   if (!rows || !rows.length) return h('p.empty', 'Nothing yet.');
   const top = max || Math.max(...rows.map((r) => r.value), 1);
+  const filmsOf = films || ((r) => r.films || (r.a && r.a.films) || (r.o && r.o.films) || null);
   return h(
-    'div.bars',
-    { role: 'table' },
-    rows.map((r, i) =>
-      h(
+    'div.bars' + (wrap ? '.wrap' : ''),
+    rows.map((r, i) => {
+      const row = h(
         'div.bar-row' + (i === 0 && (rows.length === 1 || r.value > rows[1].value) ? '.lead' : ''),
-        { role: 'row', title: `${r.label}: ${format(r.value)}${sub && sub(r) ? ' · ' + sub(r) : ''}` },
+        { title: `${r.label}: ${format(r.value)}${sub && sub(r) ? ' · ' + sub(r) : ''}` },
         img && img(r) ? h('img.bar-img' + (img(r).round ? '.round' : ''), { src: img(r).src, alt: '', loading: 'lazy' }) : null,
-        h('div.bar-name', { role: 'cell' }, h('span', r.label), sub && sub(r) ? h('span.sub', sub(r)) : null),
+        h('div.bar-name', h('span', r.label), sub && sub(r) ? h('span.sub', sub(r)) : null),
         h('div.bar-track', h('div.bar-fill', { style: `width:${Math.max(2, (r.value / top) * 100)}%` })),
-        h('div.bar-value', { role: 'cell' }, format(r.value))
-      )
-    )
+        h('div.bar-value', format(r.value))
+      );
+      return expandable(row, filmsOf(r));
+    })
   );
 }
 
@@ -855,9 +939,106 @@ function timeline(decades) {
 }
 
 // Everything built on the stored TMDB details.
+// A small tag under a section title saying which films it covers.
+function scoped(text, el) {
+  const h2 = el.querySelector('h2');
+  if (h2) h2.append(h('span.scope', text));
+  return el;
+}
+
+// Stacked decade columns: every nominated film, with the winners in the accent colour.
+function stackedTimeline(decades) {
+  const top = Math.max(...decades.map((d) => d.value), 1);
+  return h(
+    'div',
+    h(
+      'div.timeline.stacked',
+      { role: 'table', 'aria-label': 'Nominated films by decade' },
+      decades.map((d) =>
+        h(
+          'div.tl-col',
+          { role: 'row', title: `${d.decade}s: ${d.value} nominated, ${d.won} won` },
+          h('span.tl-value', { role: 'cell' }, d.value ? `${d.won}/${d.value}` : ''),
+          h('span.tl-bar.rest', { style: `height:${((d.value - d.won) / top) * 100}%` }),
+          h('span.tl-bar.won', { style: `height:${(d.won / top) * 100}%` }),
+          h('span.tl-label', { role: 'cell' }, d.label)
+        )
+      )
+    ),
+    h('div.legend', h('span.key.won', 'Won the week'), h('span.key.rest', 'Nominated, lost'))
+  );
+}
+
 function filmSections(f, out) {
   if (!f || !f.enriched) return;
   const n = f.films;
+  const N = f.nominated;
+  const ALL = `All ${N.titles} nominated films`;
+  const WEEK = `Films of the Week only (${n})`;
+  const start = out.length;
+  const v = f.versus;
+  if (v) {
+    const fmt = {
+      rating: (x) => (x == null ? '—' : x.toFixed(2)),
+      year: (x) => (x == null ? '—' : String(x)),
+      runtime: (x) => (x == null ? '—' : `${x} min`),
+      medianBudget: (x) => (x == null ? '—' : money(x)),
+      nonEnglish: (x) => (x == null ? '—' : pct(x)),
+      popularity: (x) => (x == null ? '—' : Math.round(x).toLocaleString()),
+      topGenre: (x) => x || '—',
+    };
+    const rows = [
+      ['TMDB rating', 'rating'],
+      ['Average release year', 'year'],
+      ['Average length', 'runtime'],
+      ['Median budget', 'medianBudget'],
+      ['Not in English', 'nonEnglish'],
+      ['TMDB votes (how well known)', 'popularity'],
+      ['Most common genre', 'topGenre'],
+    ];
+    const older = v.winners.year && v.rest.year ? v.winners.year - v.rest.year : 0;
+    out.push(
+      scoped(
+        `${ALL} · ${N.contested} nominations in weeks with a vote`,
+        section(
+          'Winners vs the rest',
+          `What wins the week? Our winners average ${v.winners.rating.toFixed(1)} on TMDB against ${v.rest.rating.toFixed(1)} for the films that lost` +
+            (older ? `, and they're ${Math.abs(older)} year${Math.abs(older) === 1 ? '' : 's'} ${older < 0 ? 'older' : 'newer'} on average.` : '.'),
+          h(
+            'table.versus',
+            h('thead', h('tr', h('th', ''), h('th', `Won (${v.winners.films})`), h('th', `Lost (${v.rest.films})`))),
+            h('tbody', rows.map(([label, k]) => h('tr', h('th', label), h('td', fmt[k](v.winners[k])), h('td', fmt[k](v.rest[k])))))
+          ),
+          f.decadesAll.length ? h('div', h('div.label.gap', `Every nominated film by decade (won/nominated)`), stackedTimeline(f.decadesAll)) : null
+        )
+      )
+    );
+  }
+  if (f.nomActors.length || f.nomDirectors.length)
+    out.push(
+      scoped(
+        ALL,
+        section(
+          'The usual suspects',
+          f.nomActors[0]
+            ? `${f.nomActors[0].label} turned up in ${f.nomActors[0].value} of the films we nominated, and ${f.nomActors[0].won} of them won the week.`
+            : null,
+          f.nomActors.length
+            ? h(
+                'div',
+                h('div.label', 'Actors (top 10 billed) in the most nominated films'),
+                bars(f.nomActors, {
+                  sub: (r) => `won ${r.won} of ${r.value} · ${listFilms(r.films, 2)}`,
+                  img: (r) => (r.photo ? { src: IMG + 'w92' + r.photo, round: true } : null),
+                })
+              )
+            : null,
+          f.nomDirectors.length
+            ? h('div', h('div.label.gap', 'Directors with more than one nominated film'), bars(f.nomDirectors, { sub: (r) => `won ${r.won} of ${r.value} · ${listFilms(r.films, 2)}` }))
+            : null
+        )
+      )
+    );
   if (f.genreMix.length) {
     const g = f.genreMix[0];
     const odds = f.genreOdds;
@@ -866,12 +1047,12 @@ function filmSections(f, out) {
         'Genre',
         `${g.label} led the way: ${g.value} of our ${n} Films of the Week.` +
           (odds.length > 1 ? ` When it came to the vote, ${odds[0].label} won ${pct(odds[0].rate)} of the time and ${odds[odds.length - 1].label} only ${pct(odds[odds.length - 1].rate)}.` : ''),
-        h('div.label', 'What we watched'),
+        h('div.label', `What we watched · ${WEEK}`),
         bars(f.genreMix.slice(0, 10).map((x) => ({ ...x })), { sub: (r) => listFilms(r.films) }),
         odds.length
           ? h(
               'div',
-              h('div.label.gap', 'Win rate when it was up for the week'),
+              h('div.label.gap', `Win rate when it was up for the week · ${ALL}`),
               bars(odds.map((o) => ({ label: o.label, value: o.rate, o })), { format: pct, max: 1, sub: (r) => `won ${r.o.won} of ${r.o.nominated}` })
             )
           : null
@@ -916,9 +1097,10 @@ function filmSections(f, out) {
       section(
         'Around the world',
         `${f.nonEnglish} of ${n} weren't in English. We covered ${f.languageCount} languages and ${f.countryCount} countries.`,
-        h('div.label', 'Countries'),
+        h('div.label', `Countries · ${WEEK}`),
         bars(f.countries, { sub: (r) => listFilms(r.films) }),
-        h('div.label.gap', 'Original language'),
+        f.nomCountries.length ? h('div', h('div.label.gap', `Countries · ${ALL}`), bars(f.nomCountries, { sub: (r) => listFilms(r.films) })) : null,
+        h('div.label.gap', `Original language · ${WEEK}`),
         bars(f.languages)
       )
     );
@@ -927,7 +1109,12 @@ function filmSections(f, out) {
       section(
         'Studios',
         `${f.studios[0].label} had a hand in ${f.studios[0].value} Films of the Week.`,
-        bars(f.studios, { sub: (r) => listFilms(r.films) })
+        h('div.label', `Films of the Week · ${WEEK}`),
+        bars(f.studios, { sub: (r) => listFilms(r.films) }),
+        f.nomStudios.length ? h('div', h('div.label.gap', `Most nominated · ${ALL}`), bars(f.nomStudios, { sub: (r) => `won ${r.won} of ${r.value} · ${listFilms(r.films, 2)}` })) : null,
+        f.studioOdds.length
+          ? h('div', h('div.label.gap', `Win rate when up for the week (3+ nominations) · ${ALL}`), bars(f.studioOdds.map((o) => ({ label: o.label, value: o.rate, o })), { format: pct, max: 1, sub: (r) => `won ${r.o.won} of ${r.o.nominated}` }))
+          : null
       )
     );
   const crewJobs = [
@@ -950,42 +1137,115 @@ function filmSections(f, out) {
         'Franchises and themes',
         f.franchises.length ? `${f.franchises.length} franchise${f.franchises.length === 1 ? '' : 's'} came up in the weekly nominations.` : 'What our films were about, by TMDB keyword.',
         f.franchises.length
-          ? h('div', h('div.label', 'Franchises (all nominations)'), h('div.chips', f.franchises.map((x) => h('span.chip', { title: x.films.join(', ') }, `${x.label} `, h('span.sub', `×${x.value}`)))))
+          ? h('div', h('div.label', 'Franchises (all nominations)'), bars(f.franchises))
           : null,
         f.keywords.length
-          ? h('div', h('div.label.gap', 'Keywords across the Films of the Week'), h('div.chips', f.keywords.map((x) => h('span.chip', { title: x.films.join(', ') }, `${x.label} `, h('span.sub', `×${x.value}`)))))
+          ? h('div', h('div.label.gap', 'Keywords across the Films of the Week'), bars(f.keywords))
           : null,
         f.certs.length ? h('div', h('div.label.gap', 'Age ratings'), bars(f.certs)) : null
       )
     );
-  if (f.taste.length) {
-    const oldest = [...f.taste].filter((t) => t.avgYear).sort((a, b) => a.avgYear - b.avgYear)[0];
-    const critic = [...f.taste].filter((t) => t.avgRating).sort((a, b) => b.avgRating - a.avgRating)[0];
+  const P = f.profiles;
+  if (P && P.people.length) {
+    const pc = (x) => `${Math.round(x * 100)}%`;
+    const idx = (x) => `${(x / 100).toFixed(1)}×`;
+    const memberCard = (p) =>
+      h(
+        'details.profile',
+        h(
+          'summary',
+          h('span.profile-name', p.name),
+          h('span.profile-lean', p.leans[0] ? `${p.leans[0].label} ${idx(p.leans[0].index)}` : p.genres[0] ? p.genres[0].label : ''),
+          h('span.profile-meta', `${p.picks} picks · won ${p.wins} of ${p.contested}`)
+        ),
+        h('ul.insights', p.insights.map((t) => h('li', t))),
+        h(
+          'dl.profile-facts',
+          h('div', h('dt', 'Avg year'), h('dd', p.avgYear ? String(p.avgYear) : '—')),
+          h('div', h('dt', 'Avg TMDB'), h('dd', p.avgRating ? p.avgRating.toFixed(2) : '—')),
+          h('div', h('dt', 'Avg length'), h('dd', p.avgRuntime ? `${p.avgRuntime} min` : '—')),
+          h('div', h('dt', 'Median budget'), h('dd', p.medianBudget ? money(p.medianBudget) : '—')),
+          h('div', h('dt', 'Typical TMDB votes'), h('dd', p.medianVotes ? Math.round(p.medianVotes).toLocaleString() : '—')),
+          h('div', h('dt', 'Not in English'), h('dd', pc(p.nonEnglish)))
+        ),
+        p.flavours.length
+          ? h(
+              'div',
+              h('div.label.gap', 'What sits behind each leaning'),
+              bars(
+                p.flavours.map((x) => ({ label: x.genre, value: x.index / 100, films: x.films, x })),
+                {
+                  format: (v) => `${v.toFixed(1)}×`,
+                  sub: (r) =>
+                    [r.x.decade, r.x.country, r.x.pairedWith && `+ ${r.x.pairedWith}`, r.x.director, r.x.keyword, r.x.rating && `TMDB ${r.x.rating}`, r.x.runtime && `${r.x.runtime} min`]
+                      .filter(Boolean)
+                      .join(' · '),
+                }
+              )
+            )
+          : null,
+        h('div.label.gap', 'Genre mix: share of their picks (vs the club)'),
+        bars(
+          p.genres.slice(0, 10).map((g) => ({ label: g.label, value: g.share, films: g.films, g })),
+          { format: pc, max: Math.max(...p.genres.map((g) => g.share)), sub: (r) => `${r.g.value} picks · club ${pc(r.g.club)} · ${idx(r.g.index)}` }
+        ),
+        p.hitByGenre.length
+          ? h('div', h('div.label.gap', 'Hit rate by genre (contested weeks, 3+ picks)'), bars(p.hitByGenre, { format: pc, max: 1, sub: (r) => `won ${r.won} of ${r.contested}` }))
+          : null,
+        p.directors.length ? h('div', h('div.label.gap', 'Directors they return to'), bars(p.directors)) : null,
+        h('div.label.gap', 'Decades'),
+        bars(p.decades),
+        h('div.label.gap', 'Countries'),
+        bars(p.countries),
+        p.studios.length ? h('div', h('div.label.gap', 'Studios'), bars(p.studios)) : null
+      );
     out.push(
       section(
         'Taste profiles',
-        oldest && critic ? `${oldest.name} digs deepest into the archive. ${critic.name}'s picks have the best TMDB ratings.` : null,
-        h(
-          'div.taste',
-          f.taste.map((t) =>
-            h(
-              'div.taste-card',
-              h('div.taste-name', t.name),
-              h('div.taste-genre', t.signature || t.topGenre || '—'),
-              h('div.sub', t.signature ? 'leans more than the club' : 'favourite genre'),
-              h(
-                'dl',
-                h('dt', 'Picks'), h('dd', String(t.films)),
-                h('dt', 'Avg year'), h('dd', t.avgYear ? String(t.avgYear) : '—'),
-                h('dt', 'Avg TMDB'), h('dd', t.avgRating ? t.avgRating.toFixed(1) : '—'),
-                h('dt', 'Avg length'), h('dd', t.avgRuntime ? `${t.avgRuntime} min` : '—'),
-                h('dt', 'Not English'), h('dd', String(t.nonEnglish))
-              )
+        `Tap a member for the full picture: what they over-index on, what's behind it, and how often it wins. Club average: ${P.club.avgYear}, TMDB ${P.club.avgRating.toFixed(1)}.`,
+        h('div.profiles', P.people.map(memberCard))
+      )
+    );
+    if (P.standouts.length)
+      out.push(
+        section(
+          'Standouts',
+          'Who takes each title, from everyone\'s weekly picks.',
+          h(
+            'div.standouts',
+            P.standouts.map((x) =>
+              expandable(h('div.standout', h('span.st-title', x.title), h('span.st-name', x.name), h('span.st-why', x.why)), x.films)
             )
           )
         )
-      )
-    );
+      );
+    if (P.pairs.length) {
+      const twins = P.pairs[0];
+      const apart = P.pairs[P.pairs.length - 1];
+      out.push(
+        section(
+          'Taste twins',
+          `${twins.a} and ${twins.b} are the closest match (${twins.similarity}% alike). ${apart.a} and ${apart.b} are furthest apart (${apart.similarity}%).`,
+          bars(
+            P.pairs.map((x) => ({ label: `${x.a} & ${x.b}`, value: x.similarity / 100, films: x.shared, x })),
+            {
+              format: pc,
+              max: 1,
+              wrap: true,
+              sub: (r) =>
+                [
+                  r.x.shared.length ? `${r.x.shared.length} film${r.x.shared.length === 1 ? '' : 's'} both nominated` : 'no films in common',
+                  r.x.together && `both like ${r.x.together}`,
+                  r.x.split && `split on ${r.x.split.genre} (${r.x.split.more} more)`,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+            }
+          ),
+          h('p.meta', 'Alike compares how each member strays from the club average on genre, decade, country, language and director. 50% is unrelated, higher means they stray the same way.')
+        )
+      );
+    }
   }
   if (f.habits && f.habits.length) {
     const star = f.habits.flatMap((m) => m.habits.map((x) => ({ ...x, name: m.name }))).sort((a, b) => b.score - a.score)[0];
@@ -999,7 +1259,7 @@ function filmSections(f, out) {
             h(
               'div.habit-row',
               h('div.habit-name', m.name, h('span.sub', `${m.picks} picks`)),
-              h('ul', m.habits.map((x) => h('li', { title: x.films.join(', ') }, x.line)))
+              h('div.habit-lines', m.habits.map((x) => expandable(h('div.habit-line', x.line), x.films)))
             )
           )
         ),
@@ -1021,6 +1281,22 @@ function filmSections(f, out) {
         f.awardGenres.length ? h('div', h('div.label.gap', 'Genres'), bars(f.awardGenres, { format: (v) => `${v} award${v === 1 ? '' : 's'}` })) : null
       )
     );
+  // Say which films each section covers.
+  const scopes = {
+    'Critics vs club': `${ALL} · weeks with a vote`,
+    'Follow the money': WEEK,
+    'Behind the camera': WEEK,
+    'Franchises and themes': `Franchises: ${ALL} · keywords and ratings: ${WEEK}`,
+    'Taste profiles': `Each member's weekly nominations · ${ALL}`,
+    Standouts: `Each member's weekly nominations · ${ALL}`,
+    'Taste twins': `Each member's weekly nominations · ${ALL}`,
+    'Creatures of habit': `Each member's weekly nominations · ${ALL}`,
+    'Award winners, traced back': 'Winners of the revealed awards',
+  };
+  for (const el of out.slice(start)) {
+    const t = el.querySelector && el.querySelector('h2');
+    if (t && !el.querySelector('.scope') && scopes[t.textContent]) scoped(scopes[t.textContent], el);
+  }
 }
 
 function section(title, headline, ...body) {
@@ -1064,7 +1340,7 @@ async function renderStats() {
     section(
       'Who won the week',
       leader ? `${leader.name}'s picks won ${leader.wins} weeks from ${leader.nominations} nominations, a ${pct(leader.winRate)} strike rate.` : null,
-      bars(members.map((m) => ({ label: m.name, value: m.wins, m })), { sub: (r) => `${pct(r.m.winRate)} of ${r.m.nominations}` })
+      bars(members.map((m) => ({ label: m.name, value: m.wins, m, films: m.wonFilms })), { sub: (r) => `${pct(r.m.winRate)} of ${r.m.nominations}` })
     )
   );
   const losers = [...c.members].sort((a, b) => b.lastPlaces - a.lastPlaces);
@@ -1072,7 +1348,7 @@ async function renderStats() {
     section(
       'The Sole Loser race',
       losers[0] ? `${losers[0].name} finished last (or joint last) ${losers[0].lastPlaces} times. Someone has to.` : null,
-      bars(losers.map((m) => ({ label: m.name, value: m.lastPlaces })))
+      bars(losers.map((m) => ({ label: m.name, value: m.lastPlaces, films: m.lostFilms })))
     )
   );
   const bigWeeks = [];
@@ -1127,7 +1403,17 @@ async function renderStats() {
           )
         )
       );
-    if (w.directors.length) out.push(section('Directors on repeat', null, bars(w.directors)));
+    if (w.directors.length)
+      out.push(
+        scoped(
+          `Films of the Week only (${w.matched})`,
+          section(
+            'Directors on repeat',
+            `${w.matched} Films of the Week came from ${w.directorCount} different directors. ${w.directors.length === 1 ? 'Only one has' : `Only ${w.directors.length} have`} more than one.`,
+            bars(w.directors, { sub: (r) => r.films.join(', ') })
+          )
+        )
+      );
   }
 
   // 4. Awards nominations
@@ -1423,6 +1709,26 @@ async function renderAdmin() {
 
   const filmInput = h('input', { type: 'text', placeholder: 'Film title', maxLength: 200 });
   panel.replaceChildren(
+    h('h2.section-title', 'Voting'),
+    (() => {
+      const box = h('label.toggle', h('input', { type: 'checkbox', checked: !!state.votingOpen }), ' Open voting to the group');
+      const cb = box.querySelector('input');
+      cb.addEventListener('change', async () => {
+        await adminAction('POST', '/api/admin/settings', { votingOpen: cb.checked }, cb.checked ? 'Voting is open' : 'Voting is closed again');
+        await load();
+      });
+      return h(
+        'div.card',
+        h(
+          'p.blurb',
+          state.votingOpen
+            ? 'Open: members can nominate, vote and share showcase entries.'
+            : "Closed: everyone sees Stats, and the awards tabs say voting isn't open yet. Nothing can be nominated or voted on until you open it."
+        ),
+        box,
+        h('p.sub', 'Share the Stats on their own with ', h('a', { href: '/stats' }, location.origin + '/stats'))
+      );
+    })(),
     h('h2.section-title', 'Voted awards'),
     h('div.cards', cards.filter((c) => c.dataset.mode !== 'showcase')),
     h('h2.section-title', 'Showcase'),
@@ -1507,6 +1813,7 @@ async function renderCastAudit() {
         h('span.audit-title', f.title),
         h('span.audit-weeks', f.weeks.join(', ')),
         h('span.audit-num', f.tmdbId ? `${f.counted} counted` : '—'),
+        f.directors ? h('span.audit-weeks', 'dir. ' + f.directors) : null,
         f.flags.length ? h('span.audit-flag', f.flags.join(' · ')) : null
       ),
       h(
@@ -1636,10 +1943,17 @@ async function renderPosterReport() {
         )
       )
     );
-  box.replaceChildren(
+  box.replaceChildren(...[
+    rep.coverage
+      ? h(
+          'div.audit-figs',
+          h('div.audit-fig', h('b', `${rep.coverage.nominatedMatched}/${rep.coverage.nominated}`), h('span', '2026 nominated films matched')),
+          h('div.audit-fig', h('b', `${rep.coverage.winnersMatched}/${rep.coverage.winners}`), h('span', 'Films of the Week matched'))
+        )
+      : null,
     h(
       'p.blurb',
-      `${matched.length} matched · ${unmatched.length} not found` + (pending.length ? ` · ${pending.length} still being looked up (refresh in a minute)` : '')
+      `Every title the site knows (including award nominations): ${matched.length} matched · ${unmatched.length} not found` + (pending.length ? ` · ${pending.length} still being looked up (refresh in a minute)` : '')
     ),
     unmatched.length
       ? h('div', h('div.label', 'Not found on TMDB'), rows(unmatched, false))
@@ -1648,13 +1962,13 @@ async function renderPosterReport() {
       'details',
       h('summary', `Check every match (${matched.length}): wrong poster? paste the right link`),
       ...rows(matched, true)
-    )
-  );
+    ),
+  ].filter(Boolean));
 }
 
 // ------------------------------------------------------------ boot
 
-showTab(['nominate', 'vote', 'showcase', 'results', 'stats', 'admin'].includes(tab) ? tab : 'nominate');
+showTab(['nominate', 'vote', 'showcase', 'results', 'stats', 'admin'].includes(tab) ? tab : 'stats');
 load();
 // Keep everyone in sync (handy on awards night). Skip while someone is typing or dragging.
 // Not while the page is in the background (saves phone battery and data); it

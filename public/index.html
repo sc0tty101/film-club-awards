@@ -13,15 +13,16 @@
 </head>
 <body>
   <header class="top">
-    <a class="mark" href="#nominate" aria-label="Film Club Awards home">
+    <a class="mark" href="#stats" aria-label="Film Club Awards home">
       <span class="mark-slash">/</span><span class="mark-word">Film Club <em>Awards</em></span><span class="mark-year">’26</span>
     </a>
     <nav class="tabs" role="tablist" aria-label="Sections">
-      <button data-tab="nominate" class="active"><span class="n">01</span>Nominate</button>
-      <button data-tab="vote"><span class="n">02</span>Vote</button>
-      <button data-tab="showcase"><span class="n">03</span>Showcase</button>
-      <button data-tab="results"><span class="n">04</span>Results</button>
-      <button data-tab="stats"><span class="n">05</span>Stats</button>
+      <button data-tab="stats" class="active">Stats</button>
+      <span class="nav-group" id="nav-voting-label">Awards</span>
+      <button data-tab="nominate" class="voting-tab"><span class="n">01</span>Nominate</button>
+      <button data-tab="vote" class="voting-tab"><span class="n">02</span>Vote</button>
+      <button data-tab="showcase" class="voting-tab"><span class="n">03</span>Showcase</button>
+      <button data-tab="results" class="voting-tab"><span class="n">04</span>Results</button>
       <button data-tab="admin" class="admin-tab"><span class="n">—</span>Admin</button>
     </nav>
     <label class="who">
@@ -76,7 +77,7 @@
 
     <section id="tab-stats" class="tab">
       <header class="tab-head">
-        <p class="eyebrow">05 — Stats</p>
+        <p class="eyebrow">Stats — the 2026 club year</p>
         <h2>The year in numbers. <span class="serif">Some of them flattering.</span></h2>
         <p class="intro">Club numbers come from the sheet. Voting stats unlock as each award is revealed.</p>
       </header>

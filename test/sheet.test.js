@@ -28,3 +28,12 @@ test('the 2026 film list is Weeks 87 to 136 with 49 films watched', () => {
   assert.strictEqual(films[films.length - 1].week, 'Week 136');
   assert.strictEqual(year.filmsWatched, 49);
 });
+
+test('win and last-place lists have one entry per counted row', () => {
+  const year = clubYear(films, Object.keys(SHEET), extra);
+  for (const m of year.members) {
+    assert.strictEqual(m.wonFilms.length, m.wins, m.name);
+    assert.strictEqual(m.lostFilms.length, m.lastPlaces, m.name);
+    assert.ok([...m.wonFilms, ...m.lostFilms].every((t) => typeof t === 'string' && t), m.name);
+  }
+});

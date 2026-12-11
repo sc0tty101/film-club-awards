@@ -192,6 +192,12 @@ async function tx(fn) {
   }
 }
 
+// Nominating and voting stay shut until the admin opens them (Stats is always open).
+const requireVotingOpen = wrap(async (req, res, next) => {
+  if (!(await getSetting('votingOpen', false))) return res.status(403).json({ error: "Voting isn't open yet. Scott will unlock it soon." });
+  next();
+});
+
 async function getCategory(id) {
   const { rows } = await pool.query('SELECT * FROM categories WHERE id = $1', [id]);
   return rows[0];
@@ -398,6 +404,8 @@ app.use((req, res, next) => {
 });
 
 app.get('/healthz', (req, res) => res.send('ok'));
+// Shareable link straight to the Stats.
+app.get(['/stats', '/stats/'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 app.get(
   '/api/state',
@@ -462,6 +470,7 @@ app.get(
     });
     const { rows: awards } = await pool.query('SELECT * FROM manual_awards ORDER BY position');
     res.json({
+      votingOpen: !!(await getSetting('votingOpen', false)),
       members: MEMBERS,
       maxNominations: MAX_NOMINATIONS,
       categories,
@@ -509,6 +518,7 @@ app.get(
 app.post(
   '/api/categories/:id/nominations',
   requireMember,
+  requireVotingOpen,
   wrap(async (req, res) => {
     const cat = await getCategory(req.params.id);
     if (!cat) return res.status(404).json({ error: 'No such category' });
@@ -540,6 +550,7 @@ app.post(
 app.delete(
   '/api/nominations/:id',
   requireMember,
+  requireVotingOpen,
   wrap(async (req, res) => {
     const { rows } = await pool.query(
       `DELETE FROM nominations n USING categories c
@@ -557,6 +568,7 @@ app.delete(
 app.put(
   '/api/categories/:id/ballot',
   requireMember,
+  requireVotingOpen,
   wrap(async (req, res) => {
     const cat = await getCategory(req.params.id);
     if (!cat) return res.status(404).json({ error: 'No such category' });
@@ -889,7 +901,17 @@ app.post(
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
         [JSON.stringify(req.body.revealNominators)]
       );
-    res.json({ ok: true, revealNominators: !!(await getSetting('revealNominators', false)) });
+    if (typeof req.body.votingOpen === 'boolean')
+      await pool.query(
+        `INSERT INTO settings (key, value) VALUES ('votingOpen', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [JSON.stringify(req.body.votingOpen)]
+      );
+    res.json({
+      ok: true,
+      revealNominators: !!(await getSetting('revealNominators', false)),
+      votingOpen: !!(await getSetting('votingOpen', false)),
+    });
   })
 );
 
@@ -930,7 +952,24 @@ app.get(
       ...extra.map((e) => e.title),
       ...labels.flatMap((l) => filmsInLabel(l.label, l.kind)),
     ];
-    res.json({ enabled: meta.enabled, pending: meta.pending(), films: await meta.report(titles) });
+    const report = await meta.report(titles);
+    // Coverage of the sheet's 2026 films: every weekly nomination, and the Films of the Week.
+    const status = new Map(report.map((r) => [meta.normalise(r.title), r.status]));
+    const uniq = (list) => [...new Set(list.map((t) => meta.normalise(t)))];
+    const sheet = uniq(films.flatMap((w) => w.films.map((f) => f.title)));
+    const winners = uniq(films.flatMap((w) => w.films.filter((f) => f.winner).map((f) => f.title)));
+    const matchedOf = (keys) => keys.filter((k) => status.get(k) === 'matched').length;
+    res.json({
+      enabled: meta.enabled,
+      pending: meta.pending(),
+      coverage: {
+        nominated: sheet.length,
+        nominatedMatched: matchedOf(sheet),
+        winners: winners.length,
+        winnersMatched: matchedOf(winners),
+      },
+      films: report,
+    });
   })
 );
 
@@ -939,7 +978,7 @@ app.get(
   '/api/admin/cast-audit',
   requireAdmin,
   wrap(async (req, res) => {
-    const metaAll = await meta.all();
+    const metaAll = await meta.all({ full: true });
     const metaByTitle = (t) => metaAll[meta.normalise(t)] || null;
     res.json({ enabled: meta.enabled, pending: meta.pending(), ...stats.castAudit(films, metaByTitle) });
   })
