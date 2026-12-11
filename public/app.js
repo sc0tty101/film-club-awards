@@ -60,7 +60,9 @@ async function load() {
     toast(e.message, true);
     return;
   }
+  await loadMeta();
   renderMemberSelect();
+  renderHero();
   $('#max-noms').textContent = state.maxNominations;
   renderNominate();
   renderVote();
@@ -100,17 +102,184 @@ function showTab(name) {
 }
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
-// ------------------------------------------------------------ phase 1
+// ------------------------------------------------------------ film details (TMDB)
 
-function suggestionList(cat) {
-  const id = 'sugg-' + cat.kind;
-  if (!document.getElementById(id)) {
-    const list = h('datalist', { id });
-    for (const s of state.suggestions[cat.kind] || []) list.append(h('option', { value: s }));
-    document.body.append(list);
+let filmMeta = {};
+let metaLoadedAt = 0;
+const IMG = 'https://image.tmdb.org/t/p/';
+
+const norm = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[’'`"“”]/g, '')
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/^the /, '')
+    .trim();
+
+async function loadMeta() {
+  if (Date.now() - metaLoadedAt < 60000) return false;
+  metaLoadedAt = Date.now();
+  try {
+    const before = Object.keys(filmMeta).length;
+    filmMeta = (await api('GET', '/api/meta')).films || {};
+    return Object.keys(filmMeta).length !== before;
+  } catch {
+    return false;
   }
-  return id;
 }
+
+const metaFor = (title) => filmMeta[norm(title)] || null;
+
+// Picture and a second line for any nomination label:
+//   a film -> its poster, "1995 · Terry Gilliam"
+//   "Actor – Film" -> the actor's photo (else the poster), "Film (year)"
+//   "Loser over Winner" -> the loser's poster
+//   "Theme (Week 90)" -> the poster of that week's winner
+function visualFor(label, kind) {
+  const s = String(label || '').trim();
+  const week = s.match(/\((Week \d+)\)$/);
+  if (week && state && state.weeks) {
+    const w = state.weeks.find((x) => x.week === week[1]);
+    const m = w && w.winners.map(metaFor).find(Boolean);
+    return { img: m && m.poster ? IMG + 'w154' + m.poster : null, sub: w ? 'Won by ' + w.winners.join(' & ') : '' };
+  }
+  if (kind === 'quote') return { img: null, sub: '' };
+  const dash = s.split(/\s[–—-]\s/);
+  if (dash.length > 1) {
+    const film = dash[dash.length - 1];
+    const who = dash.slice(0, -1).join(' – ');
+    const m = metaFor(film);
+    const person = m && (m.cast || []).find((c) => norm(c.name) === norm(who) && c.profile_path);
+    return {
+      img: person ? IMG + 'w185' + person.profile_path : m && m.poster ? IMG + 'w154' + m.poster : null,
+      round: !!person,
+      sub: m && m.year ? `${film} (${m.year})` : film,
+    };
+  }
+  const over = s.split(/\s+over\s+/i);
+  if (over.length === 2) {
+    const m = metaFor(over[0]);
+    return { img: m && m.poster ? IMG + 'w154' + m.poster : null, sub: 'instead of ' + over[1] };
+  }
+  const m = metaFor(s);
+  if (!m) return { img: null, sub: '' };
+  return {
+    img: m.poster ? IMG + 'w154' + m.poster : null,
+    sub: [m.year, m.director].filter(Boolean).join(' · '),
+    overview: m.overview,
+  };
+}
+
+function thumb(v, cls = 'thumb') {
+  if (v && v.img) return h('img.' + cls + (v.round ? '.round' : ''), { src: v.img, alt: '', loading: 'lazy' });
+  return h('span.' + cls + '.blank', '🎬');
+}
+
+function renderHero() {
+  const strip = $('#hero');
+  if (!state || !strip) return;
+  const posters = [];
+  for (const w of state.weeks) for (const t of w.winners) {
+    const m = metaFor(t);
+    if (m && m.poster) posters.push({ src: IMG + 'w154' + m.poster, title: t });
+  }
+  if (posters.length < 6) {
+    strip.hidden = true;
+    return;
+  }
+  strip.hidden = false;
+  if (strip.childElementCount === posters.length * 2) return;
+  // Two copies, so the strip can scroll forever.
+  strip.replaceChildren(
+    h('div.hero-track', [...posters, ...posters].map((p) => h('img', { src: p.src, alt: p.title, title: p.title, loading: 'lazy' })))
+  );
+}
+
+// ------------------------------------------------------------ suggestion picker
+// A searchable list under the input. Works on phones (unlike <datalist>), and
+// whatever is typed can still be nominated as free text.
+
+function combo(cat, input, submit) {
+  const all = (state.suggestions[cat.kind] || []).map((label) => ({ label, key: norm(label) }));
+  const list = h('ul.combo-list', { role: 'listbox' });
+  list.hidden = true;
+  let items = [];
+  let active = -1;
+
+  function paint() {
+    const q = norm(input.value);
+    const words = q.split(' ').filter(Boolean);
+    items = all.filter((s) => words.every((w) => s.key.includes(w))).slice(0, 60);
+    active = -1;
+    const typed = input.value.trim();
+    const exact = items.some((i) => i.key === q);
+    const rows = items.map((it, i) => {
+      const v = visualFor(it.label, cat.kind);
+      return h(
+        'li.combo-item',
+        {
+          role: 'option',
+          dataset: { i },
+          onmousedown: (e) => {
+            e.preventDefault();
+            pick(i);
+          },
+        },
+        thumb(v, 'thumb'),
+        h('span.combo-text', h('span.combo-label', it.label), v.sub ? h('span.combo-sub', v.sub) : null)
+      );
+    });
+    if (typed && !exact)
+      rows.push(
+        h(
+          'li.combo-free',
+          {
+            onmousedown: (e) => {
+              e.preventDefault();
+              list.hidden = true;
+              submit();
+            },
+          },
+          all.length ? `Not listed? Nominate “${typed}” as typed` : `Nominate “${typed}”`
+        )
+      );
+    list.replaceChildren(...rows);
+    list.hidden = rows.length === 0;
+  }
+  function pick(i) {
+    input.value = items[i].label;
+    list.hidden = true;
+    submit();
+  }
+  function highlight(n) {
+    const lis = list.querySelectorAll('.combo-item');
+    if (!lis.length) return;
+    active = (n + lis.length) % lis.length;
+    lis.forEach((li, i) => li.classList.toggle('active', i === active));
+    lis[active].scrollIntoView({ block: 'nearest' });
+  }
+  if (all.length) {
+    input.addEventListener('focus', paint);
+    input.addEventListener('input', paint);
+    input.addEventListener('blur', () => setTimeout(() => (list.hidden = true), 150));
+    input.addEventListener('keydown', (e) => {
+      if (list.hidden) return;
+      if (e.key === 'ArrowDown') (e.preventDefault(), highlight(active + 1));
+      else if (e.key === 'ArrowUp') (e.preventDefault(), highlight(active - 1));
+      else if (e.key === 'Escape') list.hidden = true;
+      else if (e.key === 'Enter' && active >= 0) {
+        e.preventDefault();
+        pick(active);
+      }
+    });
+  }
+  return h('div.combo', input, list);
+}
+
+// ------------------------------------------------------------ phase 1
 
 function renderNominate() {
   const box = $('#nominate-list');
@@ -135,13 +304,8 @@ function renderNominate() {
         maxLength: 200,
         dataset: { cat: cat.id },
       });
-      input.setAttribute('list', suggestionList(cat));
       input.value = typing[cat.id] || '';
-      const form = h(
-        'form.row',
-        {
-          onsubmit: async (e) => {
-            e.preventDefault();
+      const submitNomination = async () => {
             const label = input.value.trim();
             if (!label) return;
             try {
@@ -152,9 +316,16 @@ function renderNominate() {
             } catch (err) {
               toast(err.message, true);
             }
+      };
+      const form = h(
+        'form.row',
+        {
+          onsubmit: (e) => {
+            e.preventDefault();
+            submitNomination();
           },
         },
-        input,
+        full ? input : combo(cat, input, submitNomination),
         h('button', { type: 'submit', disabled: full }, 'Nominate')
       );
       const others = cat.shortlist.filter(
@@ -173,6 +344,7 @@ function renderNominate() {
                 cat.myNominations.map((n) =>
                   h(
                     'span.chip.mine',
+                    thumb(visualFor(n.label, cat.kind), 'chip-thumb'),
                     n.label,
                     h(
                       'button',
@@ -196,7 +368,7 @@ function renderNominate() {
             ]
           : null,
         others.length
-          ? [h('div.label', 'Also on the shortlist'), h('div.chips', others.map((s) => h('span.chip', s)))]
+          ? [h('div.label', 'Also on the shortlist'), h('div.chips', others.map((s) => h('span.chip', thumb(visualFor(s, cat.kind), 'chip-thumb'), s)))]
           : null,
         h('div.meta', cat.nominatedBy.length ? 'Nominated so far: ' + cat.nominatedBy.join(', ') : 'No nominations yet')
       );
@@ -279,7 +451,11 @@ function voteCard(cat) {
           'li.rank-item',
           { draggable: true, dataset: { id } },
           h('span.pos', String(i + 1)),
-          h('span.name', labels.get(id)),
+          thumb(visualFor(labels.get(id), cat.kind), 'thumb'),
+          (() => {
+            const v = visualFor(labels.get(id), cat.kind);
+            return h('span.name', h('span', labels.get(id)), v.sub ? h('span.sub', v.sub) : null);
+          })(),
           h('span.pts', `${n - 1 - i} pt${n - 1 - i === 1 ? '' : 's'}`),
           h(
             'span.arrows',
@@ -383,8 +559,16 @@ function podiumView(r, key) {
       return h(
         'div.place.p' + (i + 1) + (fresh ? '.reveal-in' : ''),
         h('span.medal', MEDALS[i]),
-        h('span.name', p.label, p.rank !== i + 1 ? ' (tie)' : ''),
-        h('span.score', `${p.points} pts · ${p.firstPlaces} first-place vote${p.firstPlaces === 1 ? '' : 's'}`)
+        thumb(visualFor(p.label, r.kind), i === 0 ? 'poster-lg' : 'poster'),
+        h(
+          'span.name',
+          h('span', p.label, p.rank !== i + 1 ? ' (tie)' : ''),
+          (() => {
+            const v = visualFor(p.label, r.kind);
+            return v.sub ? h('span.sub', v.sub) : null;
+          })(),
+          h('span.score', `${p.points} pts · ${p.firstPlaces} first-place vote${p.firstPlaces === 1 ? '' : 's'}`)
+        )
       );
     })
   );
@@ -418,6 +602,7 @@ function fullTable(r) {
 
 async function renderResults() {
   const box = $('#results-list');
+  await loadMeta();
   let data;
   try {
     data = await api('GET', '/api/results');
@@ -637,6 +822,35 @@ async function renderAdmin() {
         h('button', { type: 'submit' }, 'Add film')
       )
     ),
+    h('h2.section-title', 'Posters'),
+    (() => {
+      const t = h('input', { type: 'text', placeholder: 'Title as it appears on the site', maxLength: 200 });
+      const id = h('input', { type: 'text', placeholder: 'TMDB link or id', maxLength: 200 });
+      return h(
+        'div.card',
+        h('p.blurb', 'Posters and film details come from TMDB. If a film picked up the wrong one, find the right film on themoviedb.org and paste its link here.'),
+        h(
+          'form.row',
+          {
+            onsubmit: async (e) => {
+              e.preventDefault();
+              try {
+                const r = await api('POST', '/api/admin/meta', { title: t.value, tmdb: id.value }, true);
+                toast(`Matched to ${r.title}${r.year ? ' (' + r.year + ')' : ''}`);
+                t.value = id.value = '';
+                metaLoadedAt = 0;
+                await load();
+              } catch (err) {
+                toast(err.message, true);
+              }
+            },
+          },
+          t,
+          id,
+          h('button', { type: 'submit' }, 'Fix poster')
+        )
+      );
+    })(),
     h('h2.section-title', 'Start over'),
     h(
       'div.card',

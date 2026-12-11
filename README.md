@@ -20,15 +20,20 @@ Borda ranked scoring. With N nominees, a #1 ranking earns N−1 points, #2 earns
 3. On the app service, go to **Variables** and add:
    - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}` (a reference to the database)
    - `ADMIN_PIN` = any PIN you like
+   - `TMDB_API_KEY` = the same TMDB key the filmclubwithfriends service uses (posters and film details; the site works without it, just with no pictures)
 4. Under **Settings → Networking**, click **Generate Domain** and share that link with the club.
 
 Tables are created on first start. Every push to `main` redeploys.
 
 Optional variables: `MEMBERS` (comma-separated, default `Andy,Bels,Camby,Scott,Trung`), `MAX_NOMINATIONS` (default 3), and `PGSSL=1` if you connect over Postgres's public URL.
 
+## Posters and film details
+
+With `TMDB_API_KEY` set, the app looks up every 2026 film on TMDB at start-up, plus each new nomination, and caches the result in the `film_meta` table (TMDB is asked once per title). Posters show in the nomination picker, the shortlists, the ballots, the results and the strip under the header. Performance nominations use the actor's photo where TMDB has one. If a film gets the wrong match, paste the right themoviedb.org link under Admin → Posters.
+
 ## Data
 
-`data/films-2026.json` is a snapshot of the 2026 weeks (Week 87 to 136) from the Film Club sheet, taken on 10 Dec 2026. Films watched after that can be added from Admin. The categories and non-voting awards are listed in `lib/config.js`. They're added to the database on first start, and existing rows are never overwritten.
+`data/cast-2026.json` lists the main cast of each 2026 Film of the Week, and the performance awards suggest from it. `data/films-2026.json` is a snapshot of the 2026 weeks (Week 87 to 136) from the Film Club sheet, taken on 10 Dec 2026. Films watched after that can be added from Admin. The categories and non-voting awards are listed in `lib/config.js`. They're added to the database on first start, and existing rows are never overwritten.
 
 ## Local
 

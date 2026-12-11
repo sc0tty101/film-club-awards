@@ -5,6 +5,8 @@ const { Pool } = require('pg');
 const { MEMBERS, CATEGORIES, MANUAL_AWARDS, MAX_NOMINATIONS } = require('./lib/config');
 const { borda, instantRunoff } = require('./lib/scoring');
 const films = require('./data/films-2026.json');
+const cast = require('./data/cast-2026.json');
+const { createMetaStore, SCHEMA: META_SCHEMA } = require('./lib/tmdb');
 
 const PORT = Number(process.env.PORT || 3000);
 const ADMIN_PIN = process.env.ADMIN_PIN || '';
@@ -13,11 +15,13 @@ if (!process.env.DATABASE_URL) {
   process.exit(1);
 }
 if (!ADMIN_PIN) console.warn('ADMIN_PIN is not set: admin actions are disabled until it is.');
+if (!process.env.TMDB_API_KEY) console.warn('TMDB_API_KEY is not set: posters and film details are off.');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.PGSSL === '1' ? { rejectUnauthorized: false } : false,
 });
+const meta = createMetaStore(pool);
 
 // ---------------------------------------------------------------- database
 
@@ -69,11 +73,15 @@ async function migrate() {
       title TEXT UNIQUE NOT NULL
     );
   `);
-  // Seed categories and awards that are not there yet; never overwrite.
+  await pool.query(META_SCHEMA);
+  // Categories follow lib/config.js (wording, suggestion source, order);
+  // their phase and reveal state are never touched here.
   for (const [i, c] of CATEGORIES.entries()) {
     await pool.query(
       `INSERT INTO categories (slug, name, blurb, kind, placeholder, is_new, position)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (slug) DO NOTHING`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7)
+       ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, blurb = EXCLUDED.blurb, kind = EXCLUDED.kind,
+         placeholder = EXCLUDED.placeholder, is_new = EXCLUDED.is_new, position = EXCLUDED.position`,
       [c.slug, c.name, c.blurb, c.kind, c.placeholder || '', !!c.isNew, i]
     );
   }
@@ -128,15 +136,20 @@ async function getCategory(id) {
   return rows[0];
 }
 
+const WEEK_SUFFIX = / \(Week \d+\)$/;
+
 function suggestions(extra) {
   const winners = new Set();
   const any = new Set();
   const losers = new Set();
   const weeks = [];
+  const pairs = [];
   for (const w of films) {
+    const won = w.films.filter((f) => f.winner).map((f) => f.title);
     for (const f of w.films) {
       any.add(f.title);
       if (f.winner) winners.add(f.title);
+      else if (won.length) pairs.push(`${f.title} over ${won[0]}`);
     }
     if (w.films.length > 1) weeks.push(`${w.theme} (${w.week})`);
   }
@@ -145,8 +158,55 @@ function suggestions(extra) {
     winners.add(t);
     any.add(t);
   }
+  const he = [];
+  const she = [];
+  for (const c of cast) {
+    for (const n of c.he) he.push(`${n} – ${c.film}`);
+    for (const n of c.she) she.push(`${n} – ${c.film}`);
+  }
   const sort = (s) => [...s].sort((a, b) => a.localeCompare(b));
-  return { winner: sort(winners), any: sort(any), loser: sort(losers), week: weeks, text: [] };
+  return {
+    winner: sort(winners),
+    any: sort(any),
+    loser: sort(losers),
+    week: weeks,
+    pair: pairs,
+    'cast-he': sort(he),
+    'cast-she': sort(she),
+    'cast-all': sort(he.concat(she)),
+    text: [],
+    quote: [],
+  };
+}
+
+// Which film titles a nomination is about, for posters:
+// "Actor – Film" -> Film, "Loser over Winner" -> both, "Theme (Week 90)" -> none.
+function filmsInLabel(label, kind) {
+  if (kind === 'week' || kind === 'quote') return [];
+  const s = String(label).trim();
+  if (WEEK_SUFFIX.test(s)) return [];
+  const dash = s.split(/\s[–—-]\s/);
+  if (dash.length > 1) return [dash[dash.length - 1]];
+  const over = s.split(/\s+over\s+/i);
+  if (over.length === 2) return over;
+  return [s];
+}
+
+async function warmMeta() {
+  const titles = films.flatMap((w) => w.films.map((f) => f.title));
+  const { rows: extra } = await pool.query('SELECT title FROM extra_films');
+  const { rows: noms } = await pool.query(
+    'SELECT n.label, c.kind FROM nominations n JOIN categories c ON c.id = n.category_id'
+  );
+  const { rows: nominees } = await pool.query(
+    'SELECT n.label, c.kind FROM nominees n JOIN categories c ON c.id = n.category_id'
+  );
+  await meta.ensure([
+    ...titles,
+    ...extra.map((e) => e.title),
+    ...noms.flatMap((n) => filmsInLabel(n.label, n.kind)),
+    ...nominees.flatMap((n) => filmsInLabel(n.label, n.kind)),
+  ]);
 }
 
 // Results for one category. A category is either hidden or fully revealed
@@ -246,6 +306,7 @@ app.get(
       maxNominations: MAX_NOMINATIONS,
       categories,
       suggestions: suggestions(extra.map((e) => e.title)),
+      weeks: films.map((w) => ({ week: w.week, theme: w.theme, winners: w.films.filter((f) => f.winner).map((f) => f.title) })),
       awards: awards.map((a) =>
         a.revealed
           ? { slug: a.slug, name: a.name, blurb: a.blurb, isNew: a.is_new, revealed: true, winner: a.winner, detail: a.detail }
@@ -256,13 +317,21 @@ app.get(
 );
 
 app.get(
+  '/api/meta',
+  wrap(async (req, res) => {
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({ enabled: meta.enabled, films: await meta.all() });
+  })
+);
+
+app.get(
   '/api/results',
   wrap(async (req, res) => {
     const { rows: cats } = await pool.query(
       "SELECT * FROM categories WHERE reveal_stage > 0 ORDER BY position, id"
     );
     const out = [];
-    for (const c of cats) out.push({ id: c.id, name: c.name, blurb: c.blurb, ...(await categoryResults(c)) });
+    for (const c of cats) out.push({ id: c.id, name: c.name, kind: c.kind, blurb: c.blurb, ...(await categoryResults(c)) });
     res.json({ categories: out });
   })
 );
@@ -291,6 +360,7 @@ app.post(
       req.member,
       label,
     ]);
+    meta.ensure(filmsInLabel(label, cat.kind)).catch((e) => console.warn(e.message));
     res.json({ ok: true });
   })
 );
@@ -430,7 +500,11 @@ app.post(
   wrap(async (req, res) => {
     const label = cleanLabel(req.body.label);
     if (!label) return res.status(400).json({ error: 'Empty name' });
-    await pool.query('UPDATE nominees SET label = $2 WHERE id = $1', [req.params.id, label]);
+    const { rows } = await pool.query(
+      'UPDATE nominees n SET label = $2 FROM categories c WHERE n.id = $1 AND c.id = n.category_id RETURNING c.kind',
+      [req.params.id, label]
+    );
+    if (rows[0]) meta.ensure(filmsInLabel(label, rows[0].kind)).catch((e) => console.warn(e.message));
     res.json({ ok: true });
   })
 );
@@ -466,7 +540,7 @@ app.get(
     );
     const out = [];
     for (const c of cats)
-      out.push({ id: c.id, name: c.name, phase: c.phase, revealStage: c.reveal_stage, ...(await categoryResults(c, { full: true })) });
+      out.push({ id: c.id, name: c.name, kind: c.kind, phase: c.phase, revealStage: c.reveal_stage, ...(await categoryResults(c, { full: true })) });
     const { rows: awards } = await pool.query('SELECT * FROM manual_awards ORDER BY position');
     res.json({ categories: out, awards });
   })
@@ -526,7 +600,24 @@ app.post(
     const title = cleanLabel(req.body.title);
     if (!title) return res.status(400).json({ error: 'Empty title' });
     await pool.query('INSERT INTO extra_films (title) VALUES ($1) ON CONFLICT DO NOTHING', [title]);
+    meta.ensure([title]).catch((e) => console.warn(e.message));
     res.json({ ok: true });
+  })
+);
+
+// Fix a wrong poster: pin a title to a TMDB id or link.
+app.post(
+  '/api/admin/meta',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const title = cleanLabel(req.body.title);
+    if (!title || !req.body.tmdb) return res.status(400).json({ error: 'Give a film title and a TMDB id or link' });
+    try {
+      const m = await meta.override(title, String(req.body.tmdb));
+      res.json({ ok: true, title: m.title, year: m.year });
+    } catch (e) {
+      res.status(400).json({ error: e.message });
+    }
   })
 );
 
@@ -536,7 +627,10 @@ app.use((err, req, res, next) => {
 });
 
 migrate()
-  .then(() => app.listen(PORT, () => console.log(`Film Club Awards listening on ${PORT}`)))
+  .then(() => {
+    app.listen(PORT, () => console.log(`Film Club Awards listening on ${PORT}`));
+    warmMeta().catch((e) => console.warn('Poster warm-up failed:', e.message));
+  })
   .catch((e) => {
     console.error('Database setup failed', e);
     process.exit(1);
