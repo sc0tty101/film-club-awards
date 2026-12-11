@@ -841,9 +841,106 @@ function timeline(decades) {
 }
 
 // Everything built on the stored TMDB details.
+// A small tag under a section title saying which films it covers.
+function scoped(text, el) {
+  const h2 = el.querySelector('h2');
+  if (h2) h2.after(h('div.scope', text));
+  return el;
+}
+
+// Stacked decade columns: every nominated film, with the winners in the accent colour.
+function stackedTimeline(decades) {
+  const top = Math.max(...decades.map((d) => d.value), 1);
+  return h(
+    'div',
+    h(
+      'div.timeline.stacked',
+      { role: 'table', 'aria-label': 'Nominated films by decade' },
+      decades.map((d) =>
+        h(
+          'div.tl-col',
+          { role: 'row', title: `${d.decade}s: ${d.value} nominated, ${d.won} won` },
+          h('span.tl-value', { role: 'cell' }, d.value ? `${d.won}/${d.value}` : ''),
+          h('span.tl-bar.rest', { style: `height:${((d.value - d.won) / top) * 100}%` }),
+          h('span.tl-bar.won', { style: `height:${(d.won / top) * 100}%` }),
+          h('span.tl-label', { role: 'cell' }, d.label)
+        )
+      )
+    ),
+    h('div.legend', h('span.key.won', 'Won the week'), h('span.key.rest', 'Nominated, lost'))
+  );
+}
+
 function filmSections(f, out) {
   if (!f || !f.enriched) return;
   const n = f.films;
+  const N = f.nominated;
+  const ALL = `All ${N.titles} nominated films`;
+  const WEEK = `Films of the Week only (${n})`;
+  const start = out.length;
+  const v = f.versus;
+  if (v) {
+    const fmt = {
+      rating: (x) => (x == null ? '—' : x.toFixed(2)),
+      year: (x) => (x == null ? '—' : String(x)),
+      runtime: (x) => (x == null ? '—' : `${x} min`),
+      medianBudget: (x) => (x == null ? '—' : money(x)),
+      nonEnglish: (x) => (x == null ? '—' : pct(x)),
+      popularity: (x) => (x == null ? '—' : Math.round(x).toLocaleString()),
+      topGenre: (x) => x || '—',
+    };
+    const rows = [
+      ['TMDB rating', 'rating'],
+      ['Average release year', 'year'],
+      ['Average length', 'runtime'],
+      ['Median budget', 'medianBudget'],
+      ['Not in English', 'nonEnglish'],
+      ['TMDB votes (how well known)', 'popularity'],
+      ['Most common genre', 'topGenre'],
+    ];
+    const older = v.winners.year && v.rest.year ? v.winners.year - v.rest.year : 0;
+    out.push(
+      scoped(
+        `${ALL} · ${N.contested} nominations in weeks with a vote`,
+        section(
+          'Winners vs the rest',
+          `What wins the week? Our winners average ${v.winners.rating.toFixed(1)} on TMDB against ${v.rest.rating.toFixed(1)} for the films that lost` +
+            (older ? `, and they're ${Math.abs(older)} year${Math.abs(older) === 1 ? '' : 's'} ${older < 0 ? 'older' : 'newer'} on average.` : '.'),
+          h(
+            'table.versus',
+            h('thead', h('tr', h('th', ''), h('th', `Won (${v.winners.films})`), h('th', `Lost (${v.rest.films})`))),
+            h('tbody', rows.map(([label, k]) => h('tr', h('th', label), h('td', fmt[k](v.winners[k])), h('td', fmt[k](v.rest[k])))))
+          ),
+          f.decadesAll.length ? h('div', h('div.label.gap', `Every nominated film by decade (won/nominated)`), stackedTimeline(f.decadesAll)) : null
+        )
+      )
+    );
+  }
+  if (f.nomActors.length || f.nomDirectors.length)
+    out.push(
+      scoped(
+        ALL,
+        section(
+          'The usual suspects',
+          f.nomActors[0]
+            ? `${f.nomActors[0].label} turned up in ${f.nomActors[0].value} of the films we nominated, and ${f.nomActors[0].won} of them won the week.`
+            : null,
+          f.nomActors.length
+            ? h(
+                'div',
+                h('div.label', 'Actors (top 10 billed) in the most nominated films'),
+                bars(f.nomActors, {
+                  sub: (r) => `won ${r.won} of ${r.value} · ${listFilms(r.films, 2)}`,
+                  img: (r) => (r.photo ? { src: IMG + 'w92' + r.photo, round: true } : null),
+                })
+              )
+            : null,
+          f.nomDirectors.length
+            ? h('div', h('div.label.gap', 'Directors with more than one nominated film'), bars(f.nomDirectors, { sub: (r) => `won ${r.won} of ${r.value} · ${listFilms(r.films, 2)}` }))
+            : null
+        )
+      )
+    );
   if (f.genreMix.length) {
     const g = f.genreMix[0];
     const odds = f.genreOdds;
@@ -852,12 +949,12 @@ function filmSections(f, out) {
         'Genre',
         `${g.label} led the way: ${g.value} of our ${n} Films of the Week.` +
           (odds.length > 1 ? ` When it came to the vote, ${odds[0].label} won ${pct(odds[0].rate)} of the time and ${odds[odds.length - 1].label} only ${pct(odds[odds.length - 1].rate)}.` : ''),
-        h('div.label', 'What we watched'),
+        h('div.label', `What we watched · ${WEEK}`),
         bars(f.genreMix.slice(0, 10).map((x) => ({ ...x })), { sub: (r) => listFilms(r.films) }),
         odds.length
           ? h(
               'div',
-              h('div.label.gap', 'Win rate when it was up for the week'),
+              h('div.label.gap', `Win rate when it was up for the week · ${ALL}`),
               bars(odds.map((o) => ({ label: o.label, value: o.rate, o })), { format: pct, max: 1, sub: (r) => `won ${r.o.won} of ${r.o.nominated}` })
             )
           : null
@@ -902,9 +999,10 @@ function filmSections(f, out) {
       section(
         'Around the world',
         `${f.nonEnglish} of ${n} weren't in English. We covered ${f.languageCount} languages and ${f.countryCount} countries.`,
-        h('div.label', 'Countries'),
+        h('div.label', `Countries · ${WEEK}`),
         bars(f.countries, { sub: (r) => listFilms(r.films) }),
-        h('div.label.gap', 'Original language'),
+        f.nomCountries.length ? h('div', h('div.label.gap', `Countries · ${ALL}`), bars(f.nomCountries, { sub: (r) => listFilms(r.films) })) : null,
+        h('div.label.gap', `Original language · ${WEEK}`),
         bars(f.languages)
       )
     );
@@ -913,7 +1011,12 @@ function filmSections(f, out) {
       section(
         'Studios',
         `${f.studios[0].label} had a hand in ${f.studios[0].value} Films of the Week.`,
-        bars(f.studios, { sub: (r) => listFilms(r.films) })
+        h('div.label', `Films of the Week · ${WEEK}`),
+        bars(f.studios, { sub: (r) => listFilms(r.films) }),
+        f.nomStudios.length ? h('div', h('div.label.gap', `Most nominated · ${ALL}`), bars(f.nomStudios, { sub: (r) => `won ${r.won} of ${r.value} · ${listFilms(r.films, 2)}` })) : null,
+        f.studioOdds.length
+          ? h('div', h('div.label.gap', `Win rate when up for the week (3+ nominations) · ${ALL}`), bars(f.studioOdds.map((o) => ({ label: o.label, value: o.rate, o })), { format: pct, max: 1, sub: (r) => `won ${r.o.won} of ${r.o.nominated}` }))
+          : null
       )
     );
   const crewJobs = [
@@ -1007,6 +1110,20 @@ function filmSections(f, out) {
         f.awardGenres.length ? h('div', h('div.label.gap', 'Genres'), bars(f.awardGenres, { format: (v) => `${v} award${v === 1 ? '' : 's'}` })) : null
       )
     );
+  // Say which films each section covers.
+  const scopes = {
+    'Critics vs club': `${ALL} · weeks with a vote`,
+    'Follow the money': WEEK,
+    'Behind the camera': WEEK,
+    'Franchises and themes': `Franchises: ${ALL} · keywords and ratings: ${WEEK}`,
+    'Taste profiles': `Each member's weekly nominations · ${ALL}`,
+    'Creatures of habit': `Each member's weekly nominations · ${ALL}`,
+    'Award winners, traced back': 'Winners of the revealed awards',
+  };
+  for (const el of out.slice(start)) {
+    const t = el.querySelector && el.querySelector('h2');
+    if (t && !el.querySelector('.scope') && scopes[t.textContent]) scoped(scopes[t.textContent], el);
+  }
 }
 
 function section(title, headline, ...body) {
@@ -1622,10 +1739,17 @@ async function renderPosterReport() {
         )
       )
     );
-  box.replaceChildren(
+  box.replaceChildren(...[
+    rep.coverage
+      ? h(
+          'div.audit-figs',
+          h('div.audit-fig', h('b', `${rep.coverage.nominatedMatched}/${rep.coverage.nominated}`), h('span', '2026 nominated films matched')),
+          h('div.audit-fig', h('b', `${rep.coverage.winnersMatched}/${rep.coverage.winners}`), h('span', 'Films of the Week matched'))
+        )
+      : null,
     h(
       'p.blurb',
-      `${matched.length} matched · ${unmatched.length} not found` + (pending.length ? ` · ${pending.length} still being looked up (refresh in a minute)` : '')
+      `Every title the site knows (including award nominations): ${matched.length} matched · ${unmatched.length} not found` + (pending.length ? ` · ${pending.length} still being looked up (refresh in a minute)` : '')
     ),
     unmatched.length
       ? h('div', h('div.label', 'Not found on TMDB'), rows(unmatched, false))
@@ -1634,8 +1758,8 @@ async function renderPosterReport() {
       'details',
       h('summary', `Check every match (${matched.length}): wrong poster? paste the right link`),
       ...rows(matched, true)
-    )
-  );
+    ),
+  ].filter(Boolean));
 }
 
 // ------------------------------------------------------------ boot

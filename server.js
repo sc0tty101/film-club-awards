@@ -812,7 +812,24 @@ app.get(
       ...extra.map((e) => e.title),
       ...labels.flatMap((l) => filmsInLabel(l.label, l.kind)),
     ];
-    res.json({ enabled: meta.enabled, pending: meta.pending(), films: await meta.report(titles) });
+    const report = await meta.report(titles);
+    // Coverage of the sheet's 2026 films: every weekly nomination, and the Films of the Week.
+    const status = new Map(report.map((r) => [meta.normalise(r.title), r.status]));
+    const uniq = (list) => [...new Set(list.map((t) => meta.normalise(t)))];
+    const sheet = uniq(films.flatMap((w) => w.films.map((f) => f.title)));
+    const winners = uniq(films.flatMap((w) => w.films.filter((f) => f.winner).map((f) => f.title)));
+    const matchedOf = (keys) => keys.filter((k) => status.get(k) === 'matched').length;
+    res.json({
+      enabled: meta.enabled,
+      pending: meta.pending(),
+      coverage: {
+        nominated: sheet.length,
+        nominatedMatched: matchedOf(sheet),
+        winners: winners.length,
+        winnersMatched: matchedOf(winners),
+      },
+      films: report,
+    });
   })
 );
 

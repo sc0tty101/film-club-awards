@@ -495,3 +495,20 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) { .habit-row { grid-template-columns: 1fr; } }
 .habit-row li { padding-left: 24px; text-indent: -24px; }
 @media (max-width: 600px) { .stat-card .tiles { grid-template-columns: 1fr 1fr; gap: 0 16px; } .stat-card .tile { flex-direction: column; gap: 10px; } }
+
+/* Stats: which films a section covers */
+.stat-card .scope { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: -4px 0 10px; }
+/* Stats: winners vs the rest */
+.versus { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.versus th, .versus td { text-align: right; padding: 10px 0 10px 12px; border-bottom: 1px solid var(--rule); font-weight: 400; }
+.versus thead th { font-family: var(--mono); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom-color: var(--ink); }
+.versus tbody th { text-align: left; color: var(--ink-2); padding-left: 0; }
+.versus td:nth-child(2) { color: var(--accent); font-weight: 500; }
+.timeline.stacked .tl-bar { border-radius: 0; animation: none; }
+.timeline.stacked .tl-bar.rest { background: var(--bar); border-radius: 4px 4px 0 0; }
+.timeline.stacked .tl-bar.won { background: var(--accent); border-top: 2px solid var(--paper); }
+.timeline.stacked .tl-col:hover .tl-bar.rest { background: var(--ink); }
+.legend { display: flex; gap: 18px; font-size: 12px; color: var(--muted); }
+.legend .key::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.legend .key.won::before { background: var(--accent); }
+.legend .key.rest::before { background: var(--bar); }
