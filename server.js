@@ -135,6 +135,12 @@ function requireMember(req, res, next) {
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
+// Nominating and voting stay shut until the admin opens them (Stats is always open).
+const requireVotingOpen = wrap(async (req, res, next) => {
+  if (!(await getSetting('votingOpen', false))) return res.status(403).json({ error: "Voting isn't open yet. Scott will unlock it soon." });
+  next();
+});
+
 async function getCategory(id) {
   const { rows } = await pool.query('SELECT * FROM categories WHERE id = $1', [id]);
   return rows[0];
@@ -306,6 +312,8 @@ app.use(express.json({ limit: '50kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
 app.get('/healthz', (req, res) => res.send('ok'));
+// Shareable link straight to the Stats.
+app.get(['/stats', '/stats/'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 app.get(
   '/api/state',
@@ -371,6 +379,7 @@ app.get(
     });
     const { rows: awards } = await pool.query('SELECT * FROM manual_awards ORDER BY position');
     res.json({
+      votingOpen: !!(await getSetting('votingOpen', false)),
       members: MEMBERS,
       maxNominations: MAX_NOMINATIONS,
       categories,
@@ -415,6 +424,7 @@ app.get(
 app.post(
   '/api/categories/:id/nominations',
   requireMember,
+  requireVotingOpen,
   wrap(async (req, res) => {
     const cat = await getCategory(req.params.id);
     if (!cat) return res.status(404).json({ error: 'No such category' });
@@ -442,6 +452,7 @@ app.post(
 app.delete(
   '/api/nominations/:id',
   requireMember,
+  requireVotingOpen,
   wrap(async (req, res) => {
     const { rows } = await pool.query(
       `DELETE FROM nominations n USING categories c
@@ -459,6 +470,7 @@ app.delete(
 app.put(
   '/api/categories/:id/ballot',
   requireMember,
+  requireVotingOpen,
   wrap(async (req, res) => {
     const cat = await getCategory(req.params.id);
     if (!cat) return res.status(404).json({ error: 'No such category' });
@@ -771,7 +783,17 @@ app.post(
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
         [JSON.stringify(req.body.revealNominators)]
       );
-    res.json({ ok: true, revealNominators: !!(await getSetting('revealNominators', false)) });
+    if (typeof req.body.votingOpen === 'boolean')
+      await pool.query(
+        `INSERT INTO settings (key, value) VALUES ('votingOpen', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [JSON.stringify(req.body.votingOpen)]
+      );
+    res.json({
+      ok: true,
+      revealNominators: !!(await getSetting('revealNominators', false)),
+      votingOpen: !!(await getSetting('votingOpen', false)),
+    });
   })
 );
 

@@ -48,7 +48,8 @@ async function api(method, url, body, admin) {
 
 let state = null;
 let member = localStorage.getItem('member') || '';
-let tab = location.hash.slice(1) || 'nominate';
+// /stats is the shareable link; with no link the site opens on Stats until voting opens.
+let tab = location.hash.slice(1) || (location.pathname.replace(/\/+$/, '') === '/stats' ? 'stats' : '');
 // Unsaved ranking edits, per category id, so a refresh does not undo dragging.
 const drafts = new Map();
 const revealedSeen = new Set(JSON.parse(sessionStorage.getItem('revealedSeen') || '[]'));
@@ -61,6 +62,8 @@ async function load() {
     return;
   }
   await loadMeta();
+  document.body.classList.toggle('voting-closed', !state.votingOpen);
+  $('#nav-voting-label').textContent = state.votingOpen ? 'Awards' : 'Awards · not open yet';
   renderMemberSelect();
   renderHero();
   $('#max-noms').textContent = state.maxNominations;
@@ -309,9 +312,25 @@ function combo(cat, input, submit) {
 
 // Nominate tab (voted awards) and Showcase tab share this. Showcase cards
 // stay listed after submissions close, to show the entries once revealed.
+// Shown in place of nominating and voting until Scott opens them.
+function votingClosed(box) {
+  if (state.votingOpen) return false;
+  box.replaceChildren(
+    h(
+      'div.closed-panel',
+      h('p.eyebrow', 'Not open yet'),
+      h('h3', "Voting isn't open yet. ", h('span.serif', 'Scott will unlock it soon.')),
+      h('p', 'Nominations, votes and the showcase open together when the awards start. In the meantime, have a look through the year in Stats.'),
+      h('p', h('button.ghost', { onclick: () => showTab('stats') }, 'See the Stats'))
+    )
+  );
+  return true;
+}
+
 function renderNominate(mode = 'vote') {
   const showcase = mode === 'showcase';
   const box = $(showcase ? '#showcase-list' : '#nominate-list');
+  if (votingClosed(box)) return;
   if (needName(box)) return;
   const open = state.categories.filter((c) => (c.mode || 'vote') === mode && (showcase || c.phase === 'nominating'));
   if (!open.length) {
@@ -570,6 +589,7 @@ function ballotComplete(cat) {
 
 function renderVote() {
   const box = $('#vote-list');
+  if (votingClosed(box)) return;
   if (needName(box)) return;
   const cats = state.categories.filter((c) => (c.mode || 'vote') === 'vote' && (c.phase === 'voting' || c.phase === 'closed'));
   if (!cats.length) {
@@ -1675,6 +1695,26 @@ async function renderAdmin() {
 
   const filmInput = h('input', { type: 'text', placeholder: 'Film title', maxLength: 200 });
   panel.replaceChildren(
+    h('h2.section-title', 'Voting'),
+    (() => {
+      const box = h('label.toggle', h('input', { type: 'checkbox', checked: !!state.votingOpen }), ' Open voting to the group');
+      const cb = box.querySelector('input');
+      cb.addEventListener('change', async () => {
+        await adminAction('POST', '/api/admin/settings', { votingOpen: cb.checked }, cb.checked ? 'Voting is open' : 'Voting is closed again');
+        await load();
+      });
+      return h(
+        'div.card',
+        h(
+          'p.blurb',
+          state.votingOpen
+            ? 'Open: members can nominate, vote and share showcase entries.'
+            : "Closed: everyone sees Stats, and the awards tabs say voting isn't open yet. Nothing can be nominated or voted on until you open it."
+        ),
+        box,
+        h('p.sub', 'Share the Stats on their own with ', h('a', { href: '/stats' }, location.origin + '/stats'))
+      );
+    })(),
     h('h2.section-title', 'Voted awards'),
     h('div.cards', cards.filter((c) => c.dataset.mode !== 'showcase')),
     h('h2.section-title', 'Showcase'),
@@ -1914,7 +1954,7 @@ async function renderPosterReport() {
 
 // ------------------------------------------------------------ boot
 
-showTab(['nominate', 'vote', 'showcase', 'results', 'stats', 'admin'].includes(tab) ? tab : 'nominate');
+showTab(['nominate', 'vote', 'showcase', 'results', 'stats', 'admin'].includes(tab) ? tab : 'stats');
 load();
 // Keep everyone in sync (handy on awards night). Skip while someone is typing or dragging.
 setInterval(() => {

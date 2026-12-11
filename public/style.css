@@ -581,3 +581,15 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .st-name { grid-column: 1 / -1; font-family: var(--serif); font-style: italic; font-size: 30px; line-height: 1; color: var(--accent); }
 .st-why { grid-column: 1 / -1; font-size: 13px; color: var(--ink-2); }
 .standouts .film-list { grid-template-columns: 1fr; }
+
+/* Two parts in the nav: Stats, then the awards */
+.nav-group { align-self: center; font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 0 6px 0 16px; margin-left: 10px; border-left: 1px solid var(--rule); white-space: nowrap; }
+body.voting-closed .voting-tab { opacity: .5; }
+body.voting-closed .voting-tab.active { opacity: 1; }
+body.voting-closed .hero-band { display: none; }
+.closed-panel { border-top: 1px solid var(--ink); padding: clamp(28px, 6vw, 64px) 0; max-width: 640px; }
+.closed-panel h3 { font-family: var(--display); font-weight: 500; font-size: clamp(30px, 4.5vw, 52px); line-height: 1.02; letter-spacing: -0.04em; margin: 12px 0 18px; }
+.closed-panel h3 .serif { display: block; color: var(--accent); }
+.closed-panel p { color: var(--ink-2); max-width: 46ch; }
+body[data-tab='results'].voting-closed .closed-panel { border-color: var(--night-rule); }
+body.voting-closed .who { visibility: hidden; }
