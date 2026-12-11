@@ -99,6 +99,7 @@ function showTab(name) {
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + name));
   if (name === 'results') renderResults();
+  if (name === 'stats') renderStats();
   if (name === 'admin') renderAdmin();
 }
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -785,6 +786,225 @@ async function renderResults() {
   );
 }
 
+// ------------------------------------------------------------ stats
+
+const pct = (x) => `${Math.round(x * 100)}%`;
+
+function tile(value, label, opts = {}) {
+  return h(
+    'div.tile',
+    opts.img ? h('img.tile-img' + (opts.round ? '.round' : ''), { src: opts.img, alt: '', loading: 'lazy' }) : null,
+    h('div', h('div.tile-value', String(value)), h('div.tile-label', label), opts.sub ? h('div.sub', opts.sub) : null)
+  );
+}
+
+// Ranked horizontal bars, one hue; the leader is emphasised and the rest recede.
+function bars(rows, { format = String, sub, img, max } = {}) {
+  if (!rows || !rows.length) return h('p.empty', 'Nothing yet.');
+  const top = max || Math.max(...rows.map((r) => r.value), 1);
+  return h(
+    'div.bars',
+    { role: 'table' },
+    rows.map((r, i) =>
+      h(
+        'div.bar-row' + (i === 0 && (rows.length === 1 || r.value > rows[1].value) ? '.lead' : ''),
+        { role: 'row', title: `${r.label}: ${format(r.value)}${sub && sub(r) ? ' · ' + sub(r) : ''}` },
+        img && img(r) ? h('img.bar-img' + (img(r).round ? '.round' : ''), { src: img(r).src, alt: '', loading: 'lazy' }) : null,
+        h('div.bar-name', { role: 'cell' }, h('span', r.label), sub && sub(r) ? h('span.sub', sub(r)) : null),
+        h('div.bar-track', h('div.bar-fill', { style: `width:${Math.max(2, (r.value / top) * 100)}%` })),
+        h('div.bar-value', { role: 'cell' }, format(r.value))
+      )
+    )
+  );
+}
+
+function section(title, headline, ...body) {
+  return h('div.card.stat-card', h('h2', title), headline ? h('p.headline', headline) : null, ...body);
+}
+
+const posterImg = (title) => {
+  const m = metaFor(title);
+  return m && m.poster ? IMG + 'w154' + m.poster : null;
+};
+
+async function renderStats() {
+  const box = $('#stats-list');
+  let s;
+  try {
+    await loadMeta();
+    s = await api('GET', '/api/stats');
+  } catch (e) {
+    toast(e.message, true);
+    return;
+  }
+  const out = [];
+  const c = s.club;
+  const w = s.watched;
+
+  // 1. The year at a glance
+  out.push(
+    h(
+      'div.tiles',
+      tile(c.filmsWatched, 'Films of the Week'),
+      tile(c.votedWeeks, 'weeks we voted on'),
+      tile(c.nominations, 'weekly nominations', { sub: `${c.uniqueNominated} different films` }),
+      w && w.totalMinutes ? tile(Math.round(w.totalMinutes / 60), 'hours of film', { sub: `about ${Math.round(w.totalMinutes / 60 / 24)} days straight` }) : null
+    )
+  );
+
+  // 2. Weekly nominations
+  const members = [...c.members].sort((a, b) => b.wins - a.wins);
+  const leader = members[0];
+  out.push(
+    section(
+      'Who won the week',
+      leader ? `${leader.name}'s picks won ${leader.wins} weeks from ${leader.nominations} nominations, a ${pct(leader.winRate)} strike rate.` : null,
+      bars(members.map((m) => ({ label: m.name, value: m.wins, m })), { sub: (r) => `${pct(r.m.winRate)} of ${r.m.nominations}` })
+    )
+  );
+  const losers = [...c.members].sort((a, b) => b.lastPlaces - a.lastPlaces);
+  out.push(
+    section(
+      'The Sole Loser race',
+      losers[0] ? `${losers[0].name} finished last (or joint last) ${losers[0].lastPlaces} times. Someone has to.` : null,
+      bars(losers.map((m) => ({ label: m.name, value: m.lastPlaces })))
+    )
+  );
+  const bigWeeks = [];
+  if (c.closest)
+    bigWeeks.push(tile(`${c.closest.margin} vote${c.closest.margin === 1 ? '' : 's'}`, `Closest week: ${c.closest.winner} edged ${c.closest.runnerUp}`, { sub: `${c.closest.week} · ${c.closest.theme}`, img: posterImg(c.closest.winner) }));
+  if (c.landslide)
+    bigWeeks.push(tile(`+${c.landslide.margin}`, `Biggest landslide: ${c.landslide.winner} over ${c.landslide.runnerUp}`, { sub: `${c.landslide.week} · ${c.landslide.theme}`, img: posterImg(c.landslide.winner) }));
+  if (c.bestVoted)
+    bigWeeks.push(tile(c.bestVoted.votes, `Most votes for one film: ${c.bestVoted.title}`, { sub: `${c.bestVoted.week}${c.bestVoted.by ? ' · nominated by ' + c.bestVoted.by : ''}`, img: posterImg(c.bestVoted.title) }));
+  if (bigWeeks.length)
+    out.push(section('Big weeks', c.ties.length ? `${c.ties.length} week${c.ties.length === 1 ? '' : 's'} ended in a tie at the top (${c.ties.join(', ')}).` : null, h('div.tiles', bigWeeks)));
+  if (c.repeat.length)
+    out.push(
+      section(
+        'They kept coming back',
+        'Films nominated more than once in 2026.',
+        h('div.chips', c.repeat.map((r) => h('span.chip', thumb({ img: posterImg(r.label) }, 'chip-thumb'), `${r.label} ×${r.value}`, h('span.sub', r.won ? ' · won' : ' · never won'))))
+      )
+    );
+
+  // 3. What we watched (TMDB)
+  if (w) {
+    out.push(
+      section(
+        'What we watched',
+        w.medianYear ? `The typical Film of the Week came out around ${w.medianYear}. The oldest was ${w.oldest.title} (${w.oldest.year}).` : null,
+        bars(w.decades, { format: (v) => `${v} film${v === 1 ? '' : 's'}`, max: Math.max(...w.decades.map((d) => d.value)) }),
+        h(
+          'div.tiles',
+          w.longest ? tile(`${w.longest.runtime} min`, `Longest: ${w.longest.title}`, { img: posterImg(w.longest.title) }) : null,
+          w.shortest ? tile(`${w.shortest.runtime} min`, `Shortest: ${w.shortest.title}`, { img: posterImg(w.shortest.title) }) : null,
+          w.highestRated ? tile(w.highestRated.rating.toFixed(1), `TMDB's favourite: ${w.highestRated.title}`, { img: posterImg(w.highestRated.title) }) : null,
+          w.lowestRated ? tile(w.lowestRated.rating.toFixed(1), `TMDB's least favourite: ${w.lowestRated.title}`, { img: posterImg(w.lowestRated.title) }) : null
+        ),
+        w.matched < w.of ? h('p.meta', `Based on the ${w.matched} of ${w.of} films matched on TMDB.`) : null
+      )
+    );
+    if (w.actors.length)
+      out.push(
+        section(
+          'Actors we saw the most',
+          `${w.actors[0].name} turned up in ${w.actors[0].films.length} of our Films of the Week.`,
+          bars(
+            w.actors.map((a) => ({ label: a.name, value: a.films.length, a })),
+            { sub: (r) => r.a.films.join(', '), img: (r) => (r.a.photo ? { src: IMG + 'w185' + r.a.photo, round: true } : null) }
+          )
+        )
+      );
+    if (w.directors.length) out.push(section('Directors on repeat', null, bars(w.directors)));
+  }
+
+  // 4. Awards nominations
+  const n = s.nominations;
+  if (n.total) {
+    out.push(
+      section(
+        'Awards nominations',
+        `${n.total} nominations and showcase entries so far. ${n.perMember[0].name} has been the busiest.`,
+        bars(n.perMember)
+      )
+    );
+    if (n.films.length) out.push(section('Most-nominated films in the awards', null, bars(n.films, { img: (r) => (posterImg(r.label) ? { src: posterImg(r.label) } : null) })));
+    if (n.spread.length)
+      out.push(section('Films that turned up everywhere', 'Nominated across the most different awards.', bars(n.spread, { sub: (r) => r.categories.join(', '), format: (v) => `${v} awards` })));
+    if (n.actors.length) out.push(section('Most-nominated performers', null, bars(n.actors)));
+  }
+
+  // 5. Voting (revealed categories only)
+  const v = s.voting;
+  if (!v)
+    out.push(section('How we voted', `Unlocks as results are revealed (${s.revealedCategories} of ${s.votedCategories} so far).`));
+  else {
+    out.push(
+      section(
+        'How we voted',
+        v.mostInTune && v.contrarian
+          ? `${v.mostInTune.name} is the most in tune with the group; ${v.contrarian.name} is the club contrarian.`
+          : null,
+        bars(
+          v.voters.map((x) => ({ label: x.name, value: x.agreement, x })),
+          { format: pct, max: 1, sub: (r) => `top pick won ${r.x.topPickWon} of ${r.x.ballots}` }
+        ),
+        h('p.meta', 'How closely each ballot matched the final order (100% = identical), across revealed awards.')
+      )
+    );
+    out.push(
+      section(
+        'Finishes',
+        null,
+        h(
+          'div.tiles',
+          tile(v.closest.margin ? v.closest.margin + ' pts' : 'Tied', v.closest.margin ? `Closest: ${v.closest.winner} over ${v.closest.runnerUp}` : `Level on points: ${v.closest.winner} won on #1 votes over ${v.closest.runnerUp}`, { sub: v.closest.category, img: posterImg(filmOf(v.closest)) }),
+          v.landslide !== v.closest ? tile(v.landslide.margin + ' pts', `Landslide: ${v.landslide.winner}`, { sub: v.landslide.category, img: posterImg(filmOf(v.landslide)) }) : null
+        ),
+        v.unanimous.length ? h('p', 'Unanimous: ' + v.unanimous.join(', ') + '. Everyone ranked the same winner first.') : null,
+        v.irvDiffers.length
+          ? h('p.meta', 'Instant-runoff would have changed: ' + v.irvDiffers.map((x) => `${x.category} (${x.irv} instead of ${x.borda})`).join('; '))
+          : h('p.meta', 'Instant-runoff agreed with every result so far.')
+      )
+    );
+    if (v.filmWins.length) out.push(section('Multiple award winners', null, bars(v.filmWins, { format: (x) => `${x} awards`, img: (r) => (posterImg(r.label) ? { src: posterImg(r.label) } : null) })));
+  }
+
+  // 6. Showcase
+  const fav = s.showcase.filter((x) => x.favourite);
+  if (fav.length)
+    out.push(
+      section(
+        'Great minds',
+        'Showcase entries more than one of us picked.',
+        h('div.tiles', fav.map((x) => tile(`×${x.favourite.count}`, x.favourite.label, { sub: x.category, img: visualFor(x.favourite.label, x.kind).img })))
+      )
+    );
+
+  // 7. Who nominated what (admin switch)
+  if (s.nominators && s.revealedCategories)
+    out.push(
+      section(
+        'Kingmakers',
+        'Whose nominations went on to win (or make the podium) in the revealed awards.',
+        bars(
+          s.nominators.map((x) => ({ label: x.name, value: x.wins, x })),
+          { format: (x) => `${x} win${x === 1 ? '' : 's'}`, sub: (r) => `${r.x.podium} on the podium${r.x.winners.length ? ' · ' + r.x.winners.map((w) => w.label).join(', ') : ''}` }
+        )
+      )
+    );
+
+  box.replaceChildren(...out);
+}
+
+// The film behind an award winner, for its poster.
+function filmOf(r) {
+  if (r.kind === 'scene') return sceneFilm(r.winner);
+  const parts = String(r.winner).split(/\s[–—-]\s/);
+  return parts[parts.length - 1];
+}
+
 // ------------------------------------------------------------ admin
 
 $('#pin-form').addEventListener('submit', async (e) => {
@@ -1017,6 +1237,17 @@ async function renderAdmin() {
     ),
     h('h2.section-title', 'Posters'),
     h('div.card', { id: 'poster-report' }, h('p.empty', 'Checking posters…')),
+    h('h2.section-title', 'Stats'),
+    (() => {
+      const box = h('label.toggle', h('input', { type: 'checkbox', disabled: true }), ' Show who nominated what (adds a "Kingmakers" chart for revealed awards)');
+      const cb = box.querySelector('input');
+      api('GET', '/api/stats').then((st) => {
+        cb.checked = st.revealNominators;
+        cb.disabled = false;
+      });
+      cb.addEventListener('change', () => adminAction('POST', '/api/admin/settings', { revealNominators: cb.checked }, cb.checked ? 'Nominators shown in Stats' : 'Nominators hidden'));
+      return h('div.card', h('p.blurb', 'Nominations were anonymous. Leave this off until you want to reveal who nominated the winners.'), box);
+    })(),
     h('h2.section-title', 'Start over'),
     h(
       'div.card',
@@ -1116,7 +1347,7 @@ async function renderPosterReport() {
 
 // ------------------------------------------------------------ boot
 
-showTab(['nominate', 'vote', 'showcase', 'results', 'admin'].includes(tab) ? tab : 'nominate');
+showTab(['nominate', 'vote', 'showcase', 'results', 'stats', 'admin'].includes(tab) ? tab : 'nominate');
 load();
 // Keep everyone in sync (handy on awards night). Skip while someone is typing or dragging.
 setInterval(() => {

@@ -180,3 +180,28 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .moment-text { display: flex; flex-direction: column; gap: 3px; }
 .moment-label { font-family: Georgia, serif; font-size: 17px; }
 .moment-who { color: var(--gold); font-size: 13px; }
+
+/* stats */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 10px; }
+.tile { display: flex; gap: 10px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.stat-card .tile { background: var(--panel-2); }
+.tile-img { width: 40px; height: 60px; object-fit: cover; border-radius: 4px; flex: none; }
+.tile-img.round { width: 44px; height: 44px; border-radius: 50%; }
+.tile-value { font-family: Georgia, serif; font-size: 28px; color: var(--gold-2); line-height: 1.1; }
+.tile-label { font-size: 14px; }
+.headline { margin: 4px 0 12px; font-size: 16px; }
+.bars { display: grid; gap: 6px; }
+.bar-row { display: grid; grid-template-columns: minmax(90px, 38%) 1fr auto; align-items: center; gap: 10px; padding: 2px 0; }
+.bar-row:has(.bar-img) { grid-template-columns: 30px minmax(90px, 34%) 1fr auto; }
+.bar-img { width: 30px; height: 45px; object-fit: cover; border-radius: 3px; }
+.bar-img.round { height: 30px; border-radius: 50%; }
+.bar-name { display: flex; flex-direction: column; min-width: 0; }
+.bar-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-name .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-track { height: 12px; background: transparent; }
+.bar-fill { height: 100%; background: #6f6150; border-radius: 0 4px 4px 0; }
+.bar-row.lead .bar-fill { background: var(--gold); }
+.bar-row:hover .bar-fill { background: var(--gold-2); }
+.bar-value { font-variant-numeric: tabular-nums; color: var(--text); font-size: 14px; min-width: 2.5em; text-align: right; }
+.toggle { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+@media (max-width: 560px) { .tabs { padding: 0 6px; gap: 0; } .tabs button { padding: 14px 9px 12px; } }

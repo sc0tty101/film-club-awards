@@ -4,6 +4,7 @@ const express = require('express');
 const { Pool } = require('pg');
 const { MEMBERS, CATEGORIES, MANUAL_AWARDS, MAX_NOMINATIONS } = require('./lib/config');
 const { borda, instantRunoff } = require('./lib/scoring');
+const stats = require('./lib/stats');
 const films = require('./data/films-2026.json');
 const cast = require('./data/cast-2026.json');
 const { createMetaStore, SCHEMA: META_SCHEMA } = require('./lib/tmdb');
@@ -74,6 +75,7 @@ async function migrate() {
     );
   `);
   await pool.query(META_SCHEMA);
+  await pool.query('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value JSONB NOT NULL)');
   await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'vote'");
   // Categories follow lib/config.js (wording, suggestion source, order);
   // their phase and reveal state are never touched here.
@@ -661,6 +663,7 @@ app.post(
       await client.query('DELETE FROM nominations');
       await client.query("UPDATE categories SET phase = 'nominating', reveal_stage = 0");
       await client.query('UPDATE manual_awards SET revealed = FALSE');
+      await client.query("DELETE FROM settings WHERE key = 'revealNominators'");
       await client.query('COMMIT');
     } catch (e) {
       await client.query('ROLLBACK');
@@ -681,6 +684,73 @@ app.post(
     await pool.query('INSERT INTO extra_films (title) VALUES ($1) ON CONFLICT DO NOTHING', [title]);
     meta.ensure([title]).catch((e) => console.warn(e.message));
     res.json({ ok: true });
+  })
+);
+
+async function getSetting(key, fallback) {
+  const { rows } = await pool.query('SELECT value FROM settings WHERE key = $1', [key]);
+  return rows.length ? rows[0].value : fallback;
+}
+
+// Stats tab. Sheet and TMDB numbers are always shown; anything from votes
+// only covers revealed categories; who nominated what only once the admin
+// switches it on.
+app.get(
+  '/api/stats',
+  wrap(async (req, res) => {
+    const { rows: cats } = await pool.query('SELECT * FROM categories ORDER BY position, id');
+    const { rows: noms } = await pool.query('SELECT category_id, member, label FROM nominations');
+    const metaAll = await meta.all();
+    const metaByTitle = (t) => metaAll[meta.normalise(t)] || null;
+    const revealedVote = [];
+    for (const c of cats.filter((c) => c.mode === 'vote' && c.reveal_stage > 0)) {
+      const { rows: nominees } = await pool.query('SELECT id, label FROM nominees WHERE category_id = $1 ORDER BY id', [c.id]);
+      const { rows: ballots } = await pool.query('SELECT member, ranking FROM ballots WHERE category_id = $1', [c.id]);
+      revealedVote.push({ ...c, nominees, ballots });
+    }
+    const showcase = cats
+      .filter((c) => c.mode === 'showcase' && c.reveal_stage > 0)
+      .map((c) => {
+        const top = stats
+          .countBy(
+            noms.filter((n) => n.category_id === c.id),
+            (n) => normalise(n.label)
+          )
+          .filter((x) => x.value > 1)[0];
+        const label = top && noms.find((n) => n.category_id === c.id && normalise(n.label) === top.label).label;
+        return {
+          category: c.name,
+          kind: c.kind,
+          entries: noms.filter((n) => n.category_id === c.id).length,
+          favourite: top ? { label, count: top.value } : null,
+        };
+      });
+    const revealNominators = !!(await getSetting('revealNominators', false));
+    res.json({
+      club: stats.clubYear(films, MEMBERS),
+      watched: stats.watchedFilms(films, metaByTitle),
+      nominations: stats.awardNominations(noms, cats, MEMBERS, filmsInLabel),
+      voting: stats.votingInsights(revealedVote, MEMBERS, filmsInLabel),
+      showcase,
+      revealedCategories: revealedVote.length,
+      votedCategories: cats.filter((c) => c.mode === 'vote').length,
+      nominators: revealNominators ? stats.nominatorInsights(revealedVote, noms, MEMBERS, normalise) : null,
+      revealNominators,
+    });
+  })
+);
+
+app.post(
+  '/api/admin/settings',
+  requireAdmin,
+  wrap(async (req, res) => {
+    if (typeof req.body.revealNominators === 'boolean')
+      await pool.query(
+        `INSERT INTO settings (key, value) VALUES ('revealNominators', $1)
+         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+        [JSON.stringify(req.body.revealNominators)]
+      );
+    res.json({ ok: true, revealNominators: !!(await getSetting('revealNominators', false)) });
   })
 );
 
