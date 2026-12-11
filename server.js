@@ -237,7 +237,8 @@ function sceneFilm(label) {
   return known || label.split(/:\s/)[0];
 }
 
-async function warmMeta() {
+// Every title the site shows: the sheet's films, extra films and anything nominated.
+async function allTitles() {
   const titles = films.flatMap((w) => w.films.map((f) => f.title));
   const { rows: extra } = await pool.query('SELECT title FROM extra_films');
   const { rows: noms } = await pool.query(
@@ -246,12 +247,17 @@ async function warmMeta() {
   const { rows: nominees } = await pool.query(
     'SELECT n.label, c.kind FROM nominees n JOIN categories c ON c.id = n.category_id'
   );
-  await meta.ensure([
+  return [
     ...titles,
     ...extra.map((e) => e.title),
     ...noms.flatMap((n) => filmsInLabel(n.label, n.kind)),
     ...nominees.flatMap((n) => filmsInLabel(n.label, n.kind)),
-  ]);
+  ];
+}
+
+// On start, fetch only titles that are not in the database yet (or are from an older matcher).
+async function warmMeta() {
+  await meta.ensure(await allTitles());
 }
 
 // Results for one category. A category is either hidden or fully revealed
@@ -387,7 +393,7 @@ app.get(
   '/api/meta',
   wrap(async (req, res) => {
     res.set('Cache-Control', 'public, max-age=60');
-    res.json({ enabled: meta.enabled, films: await meta.all() });
+    res.json({ enabled: meta.enabled, films: await meta.all({ castLimit: 25 }) });
   })
 );
 
@@ -792,6 +798,26 @@ app.get(
       ...labels.flatMap((l) => filmsInLabel(l.label, l.kind)),
     ];
     res.json({ enabled: meta.enabled, pending: meta.pending(), films: await meta.report(titles) });
+  })
+);
+
+// Proof that the cast was pulled for every Film of the Week.
+app.get(
+  '/api/admin/cast-audit',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const metaAll = await meta.all();
+    const metaByTitle = (t) => metaAll[meta.normalise(t)] || null;
+    res.json({ enabled: meta.enabled, pending: meta.pending(), ...stats.castAudit(films, metaByTitle) });
+  })
+);
+
+// Re-sync every title from TMDB in the background.
+app.post(
+  '/api/admin/meta/refresh',
+  requireAdmin,
+  wrap(async (req, res) => {
+    res.json({ queued: await meta.refresh(await allTitles()) });
   })
 );
 

@@ -910,7 +910,7 @@ async function renderStats() {
       out.push(
         section(
           'Actors we saw the most',
-          `${w.actors[0].name} turned up in ${w.actors[0].films.length} of our Films of the Week.`,
+          `${w.actors[0].name} turned up in ${w.actors[0].films.length} of our Films of the Week, counting everyone credited in each film.`,
           bars(
             w.actors.map((a) => ({ label: a.name, value: a.films.length, a })),
             { sub: (r) => r.a.films.join(', '), img: (r) => (r.a.photo ? { src: IMG + 'w185' + r.a.photo, round: true } : null) }
@@ -1238,6 +1238,8 @@ async function renderAdmin() {
     ),
     h('h2.section-title', 'Posters'),
     h('div.card', { id: 'poster-report' }, h('p.empty', 'Checking posters…')),
+    h('h2.section-title', 'Cast audit'),
+    h('div.card', { id: 'cast-audit' }, h('p.empty', 'Checking the cast lists…')),
     h('h2.section-title', 'Stats'),
     (() => {
       const box = h('label.toggle', h('input', { type: 'checkbox', disabled: true }), ' Show who nominated what (adds a "Kingmakers" chart for revealed awards)');
@@ -1270,6 +1272,100 @@ async function renderAdmin() {
     h('p', h('button.ghost', { onclick: () => { sessionStorage.removeItem('adminPin'); renderAdmin(); } }, 'Lock admin'))
   );
   renderPosterReport();
+  renderCastAudit();
+}
+
+// Admin: proof that every Film of the Week had its cast pulled from TMDB.
+async function renderCastAudit() {
+  const box = document.getElementById('cast-audit');
+  if (!box) return;
+  let a;
+  try {
+    a = await api('GET', '/api/admin/cast-audit', null, true);
+  } catch (err) {
+    box.replaceChildren(h('p.empty', err.message));
+    return;
+  }
+  if (!a.enabled) return box.replaceChildren(h('p.blurb', 'Cast lists need TMDB_API_KEY in the Railway variables.'));
+  const t = a.totals;
+  const figure = (n, label) => h('div.audit-fig', h('b', String(n)), h('span', label));
+  const filmRow = (f) =>
+    h(
+      'details.audit-film' + (f.flags.length ? '.flagged' : ''),
+      h(
+        'summary',
+        h('span.audit-title', f.title),
+        h('span.audit-weeks', f.weeks.join(', ')),
+        h('span.audit-num', f.tmdbId ? `${f.counted} counted` : '—'),
+        f.flags.length ? h('span.audit-flag', f.flags.join(' · ')) : null
+      ),
+      h(
+        'p.sub',
+        f.tmdbId
+          ? h(
+              'span',
+              'TMDB ',
+              h('a', { href: 'https://www.themoviedb.org/movie/' + f.tmdbId + '/cast', target: '_blank', rel: 'noopener' }, `#${f.tmdbId} ↗`),
+              ` · ${f.tmdbTitle || ''}${f.year ? ' (' + f.year + ')' : ''}${f.pinned ? ' · fixed by hand' : ''} · ${f.fetched} fetched, ${f.counted} counted` +
+                (f.uncredited ? `, ${f.uncredited} uncredited left out` : '')
+            )
+          : 'No TMDB match, so no cast. Fix it in Posters above.'
+      ),
+      f.cast.length
+        ? h(
+            'ol.audit-cast',
+            f.cast.map((c) => h('li' + (c.uncredited ? '.uncredited' : ''), h('b', c.name), c.character ? ' as ' + c.character : ''))
+          )
+        : null
+    );
+  const flagged = a.films.filter((f) => f.flags.length);
+  const resync = h(
+    'button.ghost.small',
+    {
+      onclick: async () => {
+        try {
+          const r = await api('POST', '/api/admin/meta/refresh', {}, true);
+          toast(`Re-syncing ${r.queued} films from TMDB. This takes a minute or two.`);
+          setTimeout(renderCastAudit, 5000);
+        } catch (err) {
+          toast(err.message, true);
+        }
+      },
+    },
+    'Re-sync everything from TMDB'
+  );
+  box.replaceChildren(...[
+    h(
+      'p.blurb',
+      'Film details, posters and cast lists are stored in the database. Pages and Stats only read from there: TMDB is only asked when the site starts, when a new title is added, when you fix a poster, or when you press Re-sync.'
+    ),
+    h('p', resync),
+    h(
+      'p.blurb',
+      'Stats counts every credited cast member of each Film of the Week, matched by TMDB person id and counted once per film. Uncredited parts are left out. Open any film to see the full list TMDB returned.'
+    ),
+    h(
+      'div.audit-figs',
+      figure(`${t.matched}/${t.films}`, 'films matched on TMDB'),
+      figure(t.withCast, 'films with a cast list'),
+      figure(t.counted, 'credited cast rows counted'),
+      figure(t.distinctActors, 'different actors'),
+      figure(t.repeatActors, 'actors in 2+ films')
+    ),
+    a.pending ? h('p.sub', `${a.pending} films are still being refreshed from TMDB. Reload in a minute.`) : null,
+    flagged.length
+      ? h('p.audit-warn', `${flagged.length} film${flagged.length > 1 ? 's need' : ' needs'} a look (flagged in red below).`)
+      : h('p.status-ok', 'Every Film of the Week has a full cast list.'),
+    h('div.label', 'Actors in the most Films of the Week'),
+    a.top.length
+      ? h(
+          'ol.audit-top',
+          a.top.map((p) => h('li', h('b', p.name), ` ${p.films.length} films: `, h('span.sub', p.films.map((f, i) => `${f} (#${p.billing[i]})`).join(', '))))
+        )
+      : h('p.empty', 'Nobody appears twice yet.'),
+    h('div.label', `Every Film of the Week (${a.films.length})`),
+    h('div.audit-films', a.films.map(filmRow))
+  ].filter(Boolean));
 }
 
 // Admin: which films matched on TMDB, with a fix box on each.
