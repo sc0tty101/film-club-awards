@@ -2,62 +2,94 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F2EDE4">
   <title>Film Club Awards 2026</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏆</text></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%2315120F'/><text x='50%' y='58%' text-anchor='middle' font-family='Georgia,serif' font-style='italic' font-size='34' fill='%23F2EDE4'>fc</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Inter:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="top">
-    <div class="brand">
-      <span class="eyebrow">The Official Weekly Film Club</span>
-      <h1>2026 Annual Film Club Awards</h1>
-    </div>
+    <a class="mark" href="#nominate" aria-label="Film Club Awards home">
+      <span class="mark-slash">/</span><span class="mark-word">Film Club <em>Awards</em></span><span class="mark-year">’26</span>
+    </a>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button data-tab="nominate" class="active"><span class="n">01</span>Nominate</button>
+      <button data-tab="vote"><span class="n">02</span>Vote</button>
+      <button data-tab="showcase"><span class="n">03</span>Showcase</button>
+      <button data-tab="results"><span class="n">04</span>Results</button>
+      <button data-tab="stats"><span class="n">05</span>Stats</button>
+      <button data-tab="admin" class="admin-tab"><span class="n">—</span>Admin</button>
+    </nav>
     <label class="who">
-      <span>I am</span>
-      <select id="member"><option value="">pick your name…</option></select>
+      <span class="who-label">Voting as</span>
+      <select id="member" aria-label="Your name"><option value="">Pick your name</option></select>
     </label>
   </header>
-  <div id="hero" class="hero" hidden aria-hidden="true"></div>
 
-  <nav class="tabs" role="tablist">
-    <button data-tab="nominate" class="active">Nominate</button>
-    <button data-tab="vote">Vote</button>
-    <button data-tab="showcase">Showcase</button>
-    <button data-tab="results">Results</button>
-    <button data-tab="stats">Stats</button>
-    <button data-tab="admin" class="admin-tab">Admin</button>
-  </nav>
+  <section class="hero-band">
+    <div class="hero-copy">
+      <p class="eyebrow">The Official Weekly Film Club · Annual Awards 2026</p>
+      <h1>Forty-nine films. <span class="serif">One night to settle it.</span></h1>
+    </div>
+    <div id="hero" class="hero" hidden aria-hidden="true"></div>
+  </section>
 
   <main>
     <section id="tab-nominate" class="tab active">
-      <p class="intro">Throw up to <b id="max-noms">3</b> nominations into any open category: films from the year, or type anything. Nobody sees who nominated what. Nominating doesn't count as a vote: once Scott locks a category, everyone ranks the whole shortlist.</p>
-      <div id="nominate-list" class="cards"></div>
+      <header class="tab-head">
+        <p class="eyebrow">01 — Nominations</p>
+        <h2>Make your case. <span class="serif">Nobody sees who said what.</span></h2>
+        <p class="intro">Add up to <b id="max-noms">3</b> nominations in each award, from this year's films or anything you type. A nomination isn't a vote: once Scott locks an award, everyone ranks the whole shortlist.</p>
+      </header>
+      <div id="nominate-list" class="cards numbered"></div>
     </section>
 
     <section id="tab-vote" class="tab">
-      <p class="intro">Rank every nominee from best (top) to worst. Drag them, or use the arrows. With N nominees your #1 gets N−1 points and your last gets 0. Most points wins; a tie goes to whoever has more #1 votes. You can change your ranking until voting closes.</p>
-      <div id="vote-list" class="cards"></div>
+      <header class="tab-head">
+        <p class="eyebrow">02 — Voting</p>
+        <h2>Rank the shortlist. <span class="serif">Every place counts.</span></h2>
+        <p class="intro">Put every nominee in order, best at the top. Drag them, or use the arrows. With N nominees your #1 earns N−1 points and your last earns 0. Most points wins, and a tie goes to whoever has more #1 votes. You can change your ranking until voting closes.</p>
+      </header>
+      <div id="vote-list" class="cards numbered"></div>
     </section>
 
     <section id="tab-showcase" class="tab">
-      <p class="intro">No voting here: just share your favourite moments of the year. Add a few in each, and they all go up on screen on awards night, with your name on them.</p>
-      <div id="showcase-list" class="cards"></div>
+      <header class="tab-head">
+        <p class="eyebrow">03 — Showcase</p>
+        <h2>No votes here. <span class="serif">Just the moments.</span></h2>
+        <p class="intro">Share your favourite bits of the year, a few in each. They all go up on screen on awards night, with your name on them.</p>
+      </header>
+      <div id="showcase-list" class="cards numbered"></div>
     </section>
 
-    <section id="tab-results" class="tab">
+    <section id="tab-results" class="tab dark">
+      <header class="tab-head">
+        <p class="eyebrow">04 — Results</p>
+        <h2>And the award goes to… <span class="serif">revealed one at a time.</span></h2>
+      </header>
       <div id="results-list" class="cards"></div>
     </section>
 
     <section id="tab-stats" class="tab">
-      <p class="intro">The year in numbers. Club stats come from the sheet; voting stats unlock as each award is revealed.</p>
+      <header class="tab-head">
+        <p class="eyebrow">05 — Stats</p>
+        <h2>The year in numbers. <span class="serif">Some of them flattering.</span></h2>
+        <p class="intro">Club numbers come from the sheet. Voting stats unlock as each award is revealed.</p>
+      </header>
       <div id="stats-list" class="cards"></div>
     </section>
 
     <section id="tab-admin" class="tab">
+      <header class="tab-head">
+        <p class="eyebrow">Admin</p>
+        <h2>Run the night. <span class="serif">Lock, reveal, tidy up.</span></h2>
+      </header>
       <div id="admin-login" class="card narrow">
-        <h2>Admin</h2>
-        <p>Enter the admin PIN to lock categories and reveal results.</p>
+        <p>Enter the admin PIN to lock awards and reveal results.</p>
         <form id="pin-form" class="row">
           <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
           <button type="submit">Unlock</button>
@@ -66,6 +98,11 @@
       <div id="admin-panel" hidden></div>
     </section>
   </main>
+
+  <footer class="foot">
+    <span>Film Club · est. 2024</span>
+    <span>Ranked by Borda count · ties to most #1 votes</span>
+  </footer>
 
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="/app.js"></script>

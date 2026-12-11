@@ -95,6 +95,7 @@ function needName(container) {
 
 function showTab(name) {
   tab = name;
+  document.body.dataset.tab = name;
   history.replaceState(null, '', '#' + name);
   document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + name));
@@ -200,7 +201,7 @@ function visualFor(label, kind) {
 
 function thumb(v, cls = 'thumb') {
   if (v && v.img) return h('img.' + cls + (v.round ? '.round' : ''), { src: v.img, alt: '', loading: 'lazy' });
-  return h('span.' + cls + '.blank', '🎬');
+  return h('span.' + cls + '.blank', { 'aria-hidden': 'true' });
 }
 
 function renderHero() {
@@ -699,7 +700,7 @@ function voteCard(cat) {
 
 // ------------------------------------------------------------ results
 
-const MEDALS = ['🥇', '🥈', '🥉'];
+const MEDALS = ['1st', '2nd', '3rd'];
 
 function podiumView(r, key) {
   return h(
@@ -770,10 +771,10 @@ async function renderResults() {
     for (const a of awards)
       cards.push(
         h(
-          'div.card',
+          'div.card.manual',
           h('h2', a.name, a.isNew ? h('span.badge.new', 'new') : null),
           h('p.blurb', a.blurb),
-          h('div.place.p1', h('span.medal', '🏆'), h('span.name', a.winner || '—')),
+          h('div.place.p1', h('span.medal', 'Winner'), h('span.name', h('span', a.winner || '—'))),
           a.detail ? h('div.meta', a.detail) : null
         )
       );
@@ -926,7 +927,7 @@ async function renderStats() {
       section(
         'Awards nominations',
         `${n.total} nominations and showcase entries so far. ${n.perMember[0].name} has been the busiest.`,
-        bars(n.perMember)
+        bars(n.perMember.map((m) => ({ ...m, label: m.label || m.name, value: m.value != null ? m.value : m.count })))
       )
     );
     if (n.films.length) out.push(section('Most-nominated films in the awards', null, bars(n.films, { img: (r) => (posterImg(r.label) ? { src: posterImg(r.label) } : null) })));
