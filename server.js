@@ -10,6 +10,8 @@ const { filmInsights } = require('./lib/filmstats');
 const films = require('./data/films-2026.json');
 const cast = require('./data/cast-2026.json');
 const sheetExtra = require('./data/sheet-extra-2026.json').rows;
+const weeksOff = require('./data/weeks-off-2026.json').weeks;
+const { weeklyRecap } = require('./lib/weeks');
 const { createMetaStore, SCHEMA: META_SCHEMA } = require('./lib/tmdb');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -405,7 +407,15 @@ app.use((req, res, next) => {
 
 app.get('/healthz', (req, res) => res.send('ok'));
 // Shareable link straight to the Stats.
-app.get(['/stats', '/stats/'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get(['/stats', '/stats/', '/weeks', '/weeks/'], (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+
+// Weeks recap: only the sheet snapshot, so it is worked out once at start-up.
+// Posters come from /api/meta (the database), never a live TMDB call.
+const WEEKLY_RECAP = weeklyRecap(films, sheetExtra, weeksOff);
+app.get('/api/weeks', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  res.json({ weeks: WEEKLY_RECAP });
+});
 
 app.get(
   '/api/state',

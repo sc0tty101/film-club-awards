@@ -1,0 +1,10 @@
+{
+  "_note": "2026 weeks the Film Club sheet's Nominations tab marks '(Week off)', with no film. Weeks 120 and 124 also have Scott in the Who column (counted in Stats via sheet-extra-2026.json). Only the Weeks recap uses this file. Checked against the sheet on 11 Dec 2026.",
+  "weeks": [
+    { "week": "Week 120", "num": 120, "start": "14 Aug", "end": "20 Aug" },
+    { "week": "Week 124", "num": 124, "start": "11 Sep", "end": "17 Sep" },
+    { "week": "Week 126", "num": 126, "start": "25 Sep", "end": "1 Oct" },
+    { "week": "Week 127", "num": 127, "start": "2 Oct", "end": "8 Oct" },
+    { "week": "Week 129", "num": 129, "start": "16 Oct", "end": "22 Oct" }
+  ]
+}
