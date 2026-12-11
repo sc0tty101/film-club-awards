@@ -800,22 +800,86 @@ function tile(value, label, opts = {}) {
 }
 
 // Ranked horizontal bars, one hue; the leader is emphasised and the rest recede.
-function bars(rows, { format = String, sub, img, max } = {}) {
+// Films behind a stats row: poster, title, year and whether it won its week.
+const winnerTitles = () => new Set(((state && state.weeks) || []).flatMap((w) => w.winners.map(norm)));
+function filmList(titles) {
+  const won = winnerTitles();
+  return h(
+    'ul.film-list',
+    titles.map((raw) => {
+      // Award entries read "Film (Award)": look the film up without the award.
+      const tag = raw.match(/^(.*) \(([^()]*)\)$/);
+      const m = metaFor(raw) || (tag && metaFor(tag[1]));
+      const title = m || !tag ? raw : tag[1];
+      const note = tag && metaFor(tag[1]) ? tag[2] : null;
+      const name = tag && metaFor(tag[1]) ? tag[1] : raw;
+      return h(
+        'li',
+        m && m.poster ? h('img.fl-poster', { src: IMG + 'w92' + m.poster, alt: '', loading: 'lazy' }) : h('span.fl-poster.blank', { 'aria-hidden': 'true' }),
+        h(
+          'span.fl-text',
+          h('span.fl-title', name),
+          h(
+            'span.sub',
+            [m && m.year ? String(m.year) : null, m && m.director ? m.director : null, note].filter(Boolean).join(' · ')
+          )
+        ),
+        won.has(norm(name)) ? h('span.fl-won', 'Won') : null,
+        m && m.tmdbId
+          ? h('a.fl-link', { href: `https://www.themoviedb.org/movie/${m.tmdbId}`, target: '_blank', rel: 'noopener', 'aria-label': `${name} on TMDB` }, '↗')
+          : null
+      );
+    })
+  );
+}
+
+// Make a row open a list of its films underneath. Several rows can be open at once.
+function expandable(row, films) {
+  if (!films || !films.length) return row;
+  const id = 'fl-' + Math.random().toString(36).slice(2, 9);
+  const panel = h('div.fl-panel', { id, hidden: true });
+  row.classList.add('can-open');
+  row.setAttribute('role', 'button');
+  row.setAttribute('tabindex', '0');
+  row.setAttribute('aria-expanded', 'false');
+  row.setAttribute('aria-controls', id);
+  row.append(h('span.chev', { 'aria-hidden': 'true' }));
+  const toggle = () => {
+    const open = row.getAttribute('aria-expanded') !== 'true';
+    if (open && !panel.firstChild) panel.append(filmList(films));
+    row.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
+  };
+  row.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;
+    toggle();
+  });
+  row.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggle();
+    }
+  });
+  return h('div.bar-item', row, panel);
+}
+
+function bars(rows, { format = String, sub, img, max, films, wrap } = {}) {
   if (!rows || !rows.length) return h('p.empty', 'Nothing yet.');
   const top = max || Math.max(...rows.map((r) => r.value), 1);
+  const filmsOf = films || ((r) => r.films || (r.a && r.a.films) || (r.o && r.o.films) || null);
   return h(
-    'div.bars',
-    { role: 'table' },
-    rows.map((r, i) =>
-      h(
+    'div.bars' + (wrap ? '.wrap' : ''),
+    rows.map((r, i) => {
+      const row = h(
         'div.bar-row' + (i === 0 && (rows.length === 1 || r.value > rows[1].value) ? '.lead' : ''),
-        { role: 'row', title: `${r.label}: ${format(r.value)}${sub && sub(r) ? ' · ' + sub(r) : ''}` },
+        { title: `${r.label}: ${format(r.value)}${sub && sub(r) ? ' · ' + sub(r) : ''}` },
         img && img(r) ? h('img.bar-img' + (img(r).round ? '.round' : ''), { src: img(r).src, alt: '', loading: 'lazy' }) : null,
-        h('div.bar-name', { role: 'cell' }, h('span', r.label), sub && sub(r) ? h('span.sub', sub(r)) : null),
+        h('div.bar-name', h('span', r.label), sub && sub(r) ? h('span.sub', sub(r)) : null),
         h('div.bar-track', h('div.bar-fill', { style: `width:${Math.max(2, (r.value / top) * 100)}%` })),
-        h('div.bar-value', { role: 'cell' }, format(r.value))
-      )
-    )
+        h('div.bar-value', format(r.value))
+      );
+      return expandable(row, filmsOf(r));
+    })
   );
 }
 
@@ -844,7 +908,7 @@ function timeline(decades) {
 // A small tag under a section title saying which films it covers.
 function scoped(text, el) {
   const h2 = el.querySelector('h2');
-  if (h2) h2.after(h('div.scope', text));
+  if (h2) h2.append(h('span.scope', text));
   return el;
 }
 
@@ -1039,42 +1103,115 @@ function filmSections(f, out) {
         'Franchises and themes',
         f.franchises.length ? `${f.franchises.length} franchise${f.franchises.length === 1 ? '' : 's'} came up in the weekly nominations.` : 'What our films were about, by TMDB keyword.',
         f.franchises.length
-          ? h('div', h('div.label', 'Franchises (all nominations)'), h('div.chips', f.franchises.map((x) => h('span.chip', { title: x.films.join(', ') }, `${x.label} `, h('span.sub', `×${x.value}`)))))
+          ? h('div', h('div.label', 'Franchises (all nominations)'), bars(f.franchises))
           : null,
         f.keywords.length
-          ? h('div', h('div.label.gap', 'Keywords across the Films of the Week'), h('div.chips', f.keywords.map((x) => h('span.chip', { title: x.films.join(', ') }, `${x.label} `, h('span.sub', `×${x.value}`)))))
+          ? h('div', h('div.label.gap', 'Keywords across the Films of the Week'), bars(f.keywords))
           : null,
         f.certs.length ? h('div', h('div.label.gap', 'Age ratings'), bars(f.certs)) : null
       )
     );
-  if (f.taste.length) {
-    const oldest = [...f.taste].filter((t) => t.avgYear).sort((a, b) => a.avgYear - b.avgYear)[0];
-    const critic = [...f.taste].filter((t) => t.avgRating).sort((a, b) => b.avgRating - a.avgRating)[0];
+  const P = f.profiles;
+  if (P && P.people.length) {
+    const pc = (x) => `${Math.round(x * 100)}%`;
+    const idx = (x) => `${(x / 100).toFixed(1)}×`;
+    const memberCard = (p) =>
+      h(
+        'details.profile',
+        h(
+          'summary',
+          h('span.profile-name', p.name),
+          h('span.profile-lean', p.leans[0] ? `${p.leans[0].label} ${idx(p.leans[0].index)}` : p.genres[0] ? p.genres[0].label : ''),
+          h('span.profile-meta', `${p.picks} picks · won ${p.wins} of ${p.contested}`)
+        ),
+        h('ul.insights', p.insights.map((t) => h('li', t))),
+        h(
+          'dl.profile-facts',
+          h('div', h('dt', 'Avg year'), h('dd', p.avgYear ? String(p.avgYear) : '—')),
+          h('div', h('dt', 'Avg TMDB'), h('dd', p.avgRating ? p.avgRating.toFixed(2) : '—')),
+          h('div', h('dt', 'Avg length'), h('dd', p.avgRuntime ? `${p.avgRuntime} min` : '—')),
+          h('div', h('dt', 'Median budget'), h('dd', p.medianBudget ? money(p.medianBudget) : '—')),
+          h('div', h('dt', 'Typical TMDB votes'), h('dd', p.medianVotes ? Math.round(p.medianVotes).toLocaleString() : '—')),
+          h('div', h('dt', 'Not in English'), h('dd', pc(p.nonEnglish)))
+        ),
+        p.flavours.length
+          ? h(
+              'div',
+              h('div.label.gap', 'What sits behind each leaning'),
+              bars(
+                p.flavours.map((x) => ({ label: x.genre, value: x.index / 100, films: x.films, x })),
+                {
+                  format: (v) => `${v.toFixed(1)}×`,
+                  sub: (r) =>
+                    [r.x.decade, r.x.country, r.x.pairedWith && `+ ${r.x.pairedWith}`, r.x.director, r.x.keyword, r.x.rating && `TMDB ${r.x.rating}`, r.x.runtime && `${r.x.runtime} min`]
+                      .filter(Boolean)
+                      .join(' · '),
+                }
+              )
+            )
+          : null,
+        h('div.label.gap', 'Genre mix: share of their picks (vs the club)'),
+        bars(
+          p.genres.slice(0, 10).map((g) => ({ label: g.label, value: g.share, films: g.films, g })),
+          { format: pc, max: Math.max(...p.genres.map((g) => g.share)), sub: (r) => `${r.g.value} picks · club ${pc(r.g.club)} · ${idx(r.g.index)}` }
+        ),
+        p.hitByGenre.length
+          ? h('div', h('div.label.gap', 'Hit rate by genre (contested weeks, 3+ picks)'), bars(p.hitByGenre, { format: pc, max: 1, sub: (r) => `won ${r.won} of ${r.contested}` }))
+          : null,
+        p.directors.length ? h('div', h('div.label.gap', 'Directors they return to'), bars(p.directors)) : null,
+        h('div.label.gap', 'Decades'),
+        bars(p.decades),
+        h('div.label.gap', 'Countries'),
+        bars(p.countries),
+        p.studios.length ? h('div', h('div.label.gap', 'Studios'), bars(p.studios)) : null
+      );
     out.push(
       section(
         'Taste profiles',
-        oldest && critic ? `${oldest.name} digs deepest into the archive. ${critic.name}'s picks have the best TMDB ratings.` : null,
-        h(
-          'div.taste',
-          f.taste.map((t) =>
-            h(
-              'div.taste-card',
-              h('div.taste-name', t.name),
-              h('div.taste-genre', t.signature || t.topGenre || '—'),
-              h('div.sub', t.signature ? 'leans more than the club' : 'favourite genre'),
-              h(
-                'dl',
-                h('dt', 'Picks'), h('dd', String(t.films)),
-                h('dt', 'Avg year'), h('dd', t.avgYear ? String(t.avgYear) : '—'),
-                h('dt', 'Avg TMDB'), h('dd', t.avgRating ? t.avgRating.toFixed(1) : '—'),
-                h('dt', 'Avg length'), h('dd', t.avgRuntime ? `${t.avgRuntime} min` : '—'),
-                h('dt', 'Not English'), h('dd', String(t.nonEnglish))
-              )
+        `Tap a member for the full picture: what they over-index on, what's behind it, and how often it wins. Club average: ${P.club.avgYear}, TMDB ${P.club.avgRating.toFixed(1)}.`,
+        h('div.profiles', P.people.map(memberCard))
+      )
+    );
+    if (P.standouts.length)
+      out.push(
+        section(
+          'Standouts',
+          'Who takes each title, from everyone\'s weekly picks.',
+          h(
+            'div.standouts',
+            P.standouts.map((x) =>
+              expandable(h('div.standout', h('span.st-title', x.title), h('span.st-name', x.name), h('span.st-why', x.why)), x.films)
             )
           )
         )
-      )
-    );
+      );
+    if (P.pairs.length) {
+      const twins = P.pairs[0];
+      const apart = P.pairs[P.pairs.length - 1];
+      out.push(
+        section(
+          'Taste twins',
+          `${twins.a} and ${twins.b} are the closest match (${twins.similarity}% alike). ${apart.a} and ${apart.b} are furthest apart (${apart.similarity}%).`,
+          bars(
+            P.pairs.map((x) => ({ label: `${x.a} & ${x.b}`, value: x.similarity / 100, films: x.shared, x })),
+            {
+              format: pc,
+              max: 1,
+              wrap: true,
+              sub: (r) =>
+                [
+                  r.x.shared.length ? `${r.x.shared.length} film${r.x.shared.length === 1 ? '' : 's'} both nominated` : 'no films in common',
+                  r.x.together && `both like ${r.x.together}`,
+                  r.x.split && `split on ${r.x.split.genre} (${r.x.split.more} more)`,
+                ]
+                  .filter(Boolean)
+                  .join(' · '),
+            }
+          ),
+          h('p.meta', 'Alike compares how each member strays from the club average on genre, decade, country, language and director. 50% is unrelated, higher means they stray the same way.')
+        )
+      );
+    }
   }
   if (f.habits && f.habits.length) {
     const star = f.habits.flatMap((m) => m.habits.map((x) => ({ ...x, name: m.name }))).sort((a, b) => b.score - a.score)[0];
@@ -1088,7 +1225,7 @@ function filmSections(f, out) {
             h(
               'div.habit-row',
               h('div.habit-name', m.name, h('span.sub', `${m.picks} picks`)),
-              h('ul', m.habits.map((x) => h('li', { title: x.films.join(', ') }, x.line)))
+              h('div.habit-lines', m.habits.map((x) => expandable(h('div.habit-line', x.line), x.films)))
             )
           )
         ),
@@ -1117,6 +1254,8 @@ function filmSections(f, out) {
     'Behind the camera': WEEK,
     'Franchises and themes': `Franchises: ${ALL} · keywords and ratings: ${WEEK}`,
     'Taste profiles': `Each member's weekly nominations · ${ALL}`,
+    Standouts: `Each member's weekly nominations · ${ALL}`,
+    'Taste twins': `Each member's weekly nominations · ${ALL}`,
     'Creatures of habit': `Each member's weekly nominations · ${ALL}`,
     'Award winners, traced back': 'Winners of the revealed awards',
   };
@@ -1167,7 +1306,7 @@ async function renderStats() {
     section(
       'Who won the week',
       leader ? `${leader.name}'s picks won ${leader.wins} weeks from ${leader.nominations} nominations, a ${pct(leader.winRate)} strike rate.` : null,
-      bars(members.map((m) => ({ label: m.name, value: m.wins, m })), { sub: (r) => `${pct(r.m.winRate)} of ${r.m.nominations}` })
+      bars(members.map((m) => ({ label: m.name, value: m.wins, m, films: m.wonFilms })), { sub: (r) => `${pct(r.m.winRate)} of ${r.m.nominations}` })
     )
   );
   const losers = [...c.members].sort((a, b) => b.lastPlaces - a.lastPlaces);
@@ -1175,7 +1314,7 @@ async function renderStats() {
     section(
       'The Sole Loser race',
       losers[0] ? `${losers[0].name} finished last (or joint last) ${losers[0].lastPlaces} times. Someone has to.` : null,
-      bars(losers.map((m) => ({ label: m.name, value: m.lastPlaces })))
+      bars(losers.map((m) => ({ label: m.name, value: m.lastPlaces, films: m.lostFilms })))
     )
   );
   const bigWeeks = [];
