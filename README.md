@@ -9,6 +9,10 @@ A small site for the Film Club End of Year Awards. Members pick their name, nomi
 3. **Vote.** Everyone ranks the *whole* shortlist, including films they didn't nominate.
 4. **Reveal.** In Admin, press Reveal on a category to show its whole podium and full results at once. Everyone's Results tab refreshes by itself.
 
+### Showcase
+
+Eddy Curry, Merrence Talick, Best and Worst Theme Week and Quote of the Year aren't voted on. On the Showcase tab, members share up to 3 entries in each. Those stay private until Scott presses Reveal showcase in Admin, which shows every entry with the names of the people who shared it. In Admin, Scott can also close submissions and remove entries.
+
 ### Scoring
 
 Borda ranked scoring. With N nominees, a #1 ranking earns N−1 points, #2 earns N−2, and so on down to 0 for last. Most points wins. A tie on points goes to whoever has more #1 votes, then more #2 votes, and so on. The full results also show who would have won under instant-runoff, for comparison.

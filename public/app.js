@@ -65,6 +65,7 @@ async function load() {
   renderHero();
   $('#max-noms').textContent = state.maxNominations;
   renderNominate();
+  renderNominate('showcase');
   renderVote();
   if (tab === 'results') renderResults();
   if (tab === 'admin' && sessionStorage.getItem('adminPin')) renderAdmin();
@@ -304,10 +305,13 @@ function combo(cat, input, submit) {
 
 // ------------------------------------------------------------ phase 1
 
-function renderNominate() {
-  const box = $('#nominate-list');
+// Nominate tab (voted awards) and Showcase tab share this. Showcase cards
+// stay listed after submissions close, to show the entries once revealed.
+function renderNominate(mode = 'vote') {
+  const showcase = mode === 'showcase';
+  const box = $(showcase ? '#showcase-list' : '#nominate-list');
   if (needName(box)) return;
-  const open = state.categories.filter((c) => c.phase === 'nominating');
+  const open = state.categories.filter((c) => (c.mode || 'vote') === mode && (showcase || c.phase === 'nominating'));
   if (!open.length) {
     box.replaceChildren(h('div.card', h('p.empty', 'No categories are taking nominations right now. Check the Vote tab.')));
     return;
@@ -319,10 +323,11 @@ function renderNominate() {
 
   box.replaceChildren(
     ...open.map((cat) => {
-      const full = cat.myNominations.length >= state.maxNominations;
+      const closed = cat.phase !== 'nominating';
+      const full = closed || cat.myNominations.length >= state.maxNominations;
       const input = h('input', {
         type: 'text',
-        placeholder: full ? 'You have used all your nominations' : cat.placeholder || 'Film',
+        placeholder: closed ? 'Closed' : full ? 'You have used all your nominations' : cat.placeholder || 'Film',
         disabled: full,
         maxLength: 200,
         dataset: { cat: cat.id },
@@ -353,7 +358,7 @@ function renderNominate() {
             },
           },
           full ? input : combo(cat, input, submitNomination),
-          h('button', { type: 'submit', disabled: full }, 'Nominate')
+          h('button', { type: 'submit', disabled: full }, showcase ? 'Add' : 'Nominate')
         );
       const others = cat.shortlist.filter(
         (s) => !cat.myNominations.some((m) => m.label.toLowerCase() === s.toLowerCase())
@@ -362,10 +367,10 @@ function renderNominate() {
         'div.card',
         h('h2', cat.name, cat.isNew ? h('span.badge.new', 'new') : null),
         h('p.blurb', cat.blurb),
-        form,
+        closed && !cat.myNominations.length ? null : closed ? h('p.empty', 'Submissions are closed.') : form,
         cat.myNominations.length
           ? [
-              h('div.label', `Your nominations (${cat.myNominations.length}/${state.maxNominations})`),
+              h('div.label', `${showcase ? 'Yours' : 'Your nominations'} (${cat.myNominations.length}/${state.maxNominations})`),
               h(
                 'div.chips',
                 cat.myNominations.map((n) =>
@@ -373,7 +378,7 @@ function renderNominate() {
                     'span.chip.mine',
                     thumb(visualFor(n.label, cat.kind), 'chip-thumb'),
                     n.label,
-                    h(
+                    closed ? null : h(
                       'button',
                       {
                         title: 'Remove',
@@ -397,7 +402,9 @@ function renderNominate() {
         others.length
           ? [h('div.label', 'Also on the shortlist'), h('div.chips', others.map((s) => h('span.chip', thumb(visualFor(s, cat.kind), 'chip-thumb'), s)))]
           : null,
-        h('div.meta', cat.nominatedBy.length ? 'Nominated so far: ' + cat.nominatedBy.join(', ') : 'No nominations yet')
+        showcase
+          ? showcaseEntries(cat)
+          : h('div.meta', cat.nominatedBy.length ? 'Nominated so far: ' + cat.nominatedBy.join(', ') : 'No nominations yet')
       );
       return card;
     })
@@ -406,6 +413,28 @@ function renderNominate() {
     const again = box.querySelector(`input[data-cat="${focused}"]`);
     if (again) again.focus();
   }
+}
+
+function showcaseEntries(cat) {
+  if (!cat.entries)
+    return h(
+      'div.meta',
+      cat.entryCount
+        ? `${cat.entryCount} shared so far by ${cat.nominatedBy.join(', ')}. Everyone's go up on awards night.`
+        : 'Nothing shared yet'
+    );
+  if (!cat.entries.length) return h('p.empty', 'Nobody shared anything here.');
+  return h(
+    'div.gallery',
+    cat.entries.map((e) => {
+      const v = visualFor(e.label, cat.kind);
+      return h(
+        'div.moment',
+        v.img ? h('img.moment-img' + (v.round ? '.round' : ''), { src: v.img, alt: '', loading: 'lazy' }) : null,
+        h('div.moment-text', h('div.moment-label', e.label), v.sub ? h('div.sub', v.sub) : null, h('div.moment-who', '— ' + e.members.join(', ')))
+      );
+    })
+  );
 }
 
 async function nominate(cat, label, clear) {
@@ -432,7 +461,7 @@ function pairForm(cat, full) {
   );
   const filmSel = h('select', { disabled: true }, h('option', { value: '' }, 'Then the film that should have won…'));
   const preview = h('div.pick-preview');
-  const button = h('button', { type: 'submit', disabled: true }, 'Nominate');
+  const button = h('button', { type: 'submit', disabled: true }, cat.mode === 'showcase' ? 'Add' : 'Nominate');
   const week = () => weeks.find((w) => w.week === weekSel.value);
   const paintPreview = () => {
     const w = week();
@@ -498,7 +527,7 @@ function sceneForm(cat, full, typing) {
     },
     picker,
     sceneInput,
-    h('div', h('button', { type: 'submit', disabled: full }, 'Nominate'))
+    h('div', h('button', { type: 'submit', disabled: full }, cat.mode === 'showcase' ? 'Add' : 'Nominate'))
   );
 }
 
@@ -540,7 +569,7 @@ function ballotComplete(cat) {
 function renderVote() {
   const box = $('#vote-list');
   if (needName(box)) return;
-  const cats = state.categories.filter((c) => c.phase === 'voting' || c.phase === 'closed');
+  const cats = state.categories.filter((c) => (c.mode || 'vote') === 'vote' && (c.phase === 'voting' || c.phase === 'closed'));
   if (!cats.length) {
     box.replaceChildren(h('div.card', h('p.empty', 'Nothing to vote on yet. Scott opens voting once nominations in a category are locked.')));
     return;
@@ -793,6 +822,7 @@ async function renderAdmin() {
   let res;
   try {
     res = await api('GET', '/api/admin/results', null, true);
+    res.showcase = (await api('GET', '/api/admin/showcase', null, true)).entries;
   } catch (err) {
     sessionStorage.removeItem('adminPin');
     $('#admin-login').hidden = false;
@@ -811,6 +841,46 @@ async function renderAdmin() {
     const r = resultsById.get(cat.id);
     const missing = (done) => members.filter((m) => !done.includes(m));
     const body = [];
+    if (cat.mode === 'showcase') {
+      const entries = res.showcase.filter((e) => e.category_id === cat.id);
+      return h(
+        'div.card.admin-cat',
+        { dataset: { mode: 'showcase' } },
+        h('div.head', h('h2', cat.name), h('span.phase.' + (cat.phase === 'nominating' ? 'nominating' : 'closed'), cat.phase === 'nominating' ? 'Open' : 'Closed')),
+        h('div.who-list', h('b', 'Shared: '), cat.nominatedBy.join(', ') || 'nobody', ' · ', h('b', 'Not yet: '), missing(cat.nominatedBy).join(', ') || 'nobody'),
+        entries.length
+          ? h(
+              'details',
+              h('summary', `Entries (${entries.length})` + (cat.revealStage > 0 ? '' : ': only you can see these until you reveal')),
+              ...entries.map((e) =>
+                h(
+                  'div.nominee-edit',
+                  h('span', { style: 'flex:1' }, e.label, h('span.sub', ' — ' + e.member)),
+                  h(
+                    'button.danger.small',
+                    {
+                      onclick: () => {
+                        if (confirm(`Remove "${e.label}" (${e.member})?`)) adminAction('DELETE', `/api/admin/nominations/${e.id}`, null, 'Removed');
+                      },
+                    },
+                    'Remove'
+                  )
+                )
+              )
+            )
+          : null,
+        h(
+          'div.row',
+          cat.phase === 'nominating'
+            ? h('button.ghost', { onclick: () => adminAction('POST', `/api/admin/categories/${cat.id}/phase`, { phase: 'closed' }, 'Submissions closed') }, 'Close submissions')
+            : h('button.ghost', { onclick: () => adminAction('POST', `/api/admin/categories/${cat.id}/phase`, { phase: 'nominating' }, 'Submissions reopened') }, 'Reopen submissions'),
+          cat.revealStage > 0
+            ? h('button.ghost', { onclick: () => adminAction('POST', `/api/admin/categories/${cat.id}/reveal`, { revealed: false }, 'Hidden again') }, 'Hide showcase')
+            : h('button', { disabled: !entries.length, onclick: () => adminAction('POST', `/api/admin/categories/${cat.id}/reveal`, { revealed: true }, 'Showcase revealed') }, 'Reveal showcase'),
+          cat.revealStage > 0 ? h('span.status-ok', 'Showing to everyone') : null
+        )
+      );
+    }
     if (cat.phase === 'nominating') {
       body.push(
         h('div.who-list', h('b', 'Nominated: '), cat.nominatedBy.join(', ') || 'nobody', ' · ', h('b', 'Waiting on: '), missing(cat.nominatedBy).join(', ') || 'nobody'),
@@ -922,8 +992,10 @@ async function renderAdmin() {
 
   const filmInput = h('input', { type: 'text', placeholder: 'Film title', maxLength: 200 });
   panel.replaceChildren(
-    h('h2.section-title', 'Voting categories'),
-    h('div.cards', cards),
+    h('h2.section-title', 'Voted awards'),
+    h('div.cards', cards.filter((c) => c.dataset.mode !== 'showcase')),
+    h('h2.section-title', 'Showcase'),
+    h('div.cards', cards.filter((c) => c.dataset.mode === 'showcase')),
     h('h2.section-title', 'Non-voting awards'),
     h('div.cards', awardCards),
     h('h2.section-title', 'Films list'),
@@ -1044,7 +1116,7 @@ async function renderPosterReport() {
 
 // ------------------------------------------------------------ boot
 
-showTab(['nominate', 'vote', 'results', 'admin'].includes(tab) ? tab : 'nominate');
+showTab(['nominate', 'vote', 'showcase', 'results', 'admin'].includes(tab) ? tab : 'nominate');
 load();
 // Keep everyone in sync (handy on awards night). Skip while someone is typing or dragging.
 setInterval(() => {

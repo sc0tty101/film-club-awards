@@ -74,15 +74,16 @@ async function migrate() {
     );
   `);
   await pool.query(META_SCHEMA);
+  await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'vote'");
   // Categories follow lib/config.js (wording, suggestion source, order);
   // their phase and reveal state are never touched here.
   for (const [i, c] of CATEGORIES.entries()) {
     await pool.query(
-      `INSERT INTO categories (slug, name, blurb, kind, placeholder, is_new, position)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)
+      `INSERT INTO categories (slug, name, blurb, kind, placeholder, is_new, position, mode)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
        ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, blurb = EXCLUDED.blurb, kind = EXCLUDED.kind,
-         placeholder = EXCLUDED.placeholder, is_new = EXCLUDED.is_new, position = EXCLUDED.position`,
-      [c.slug, c.name, c.blurb, c.kind, c.placeholder || '', !!c.isNew, i]
+         placeholder = EXCLUDED.placeholder, is_new = EXCLUDED.is_new, position = EXCLUDED.position, mode = EXCLUDED.mode`,
+      [c.slug, c.name, c.blurb, c.kind, c.placeholder || '', !!c.isNew, i, c.mode || 'vote']
     );
   }
   for (const [i, a] of MANUAL_AWARDS.entries()) {
@@ -320,6 +321,20 @@ app.get(
       const catNominees = nominees.filter((n) => n.category_id === c.id);
       const catBallots = ballots.filter((b) => b.category_id === c.id);
       const mine = member ? catBallots.find((b) => b.member === member) : null;
+      const showcase = c.mode === 'showcase';
+      // Showcase entries stay private until the admin reveals them; then
+      // everyone sees each entry with the names of who shared it.
+      let entries = null;
+      if (showcase && c.reveal_stage > 0) {
+        const grouped = new Map();
+        for (const n of myNoms) {
+          const key = normalise(n.label);
+          if (!grouped.has(key)) grouped.set(key, { label: n.label, members: [] });
+          const g = grouped.get(key);
+          if (!g.members.includes(n.member)) g.members.push(n.member);
+        }
+        entries = [...grouped.values()];
+      }
       return {
         id: c.id,
         slug: c.slug,
@@ -328,10 +343,13 @@ app.get(
         kind: c.kind,
         placeholder: c.placeholder,
         isNew: c.is_new,
+        mode: c.mode,
         phase: c.phase,
         revealStage: c.reveal_stage,
         // Phase 1: the shortlist so far, without who nominated what.
-        shortlist: nomList,
+        shortlist: showcase ? [] : nomList,
+        entryCount: myNoms.length,
+        entries,
         myNominations: member
           ? myNoms.filter((n) => n.member === member).map((n) => ({ id: n.id, label: n.label }))
           : [],
@@ -375,7 +393,7 @@ app.get(
   '/api/results',
   wrap(async (req, res) => {
     const { rows: cats } = await pool.query(
-      "SELECT * FROM categories WHERE reveal_stage > 0 ORDER BY position, id"
+      "SELECT * FROM categories WHERE reveal_stage > 0 AND mode = 'vote' ORDER BY position, id"
     );
     const out = [];
     for (const c of cats) out.push({ id: c.id, name: c.name, kind: c.kind, blurb: c.blurb, ...(await categoryResults(c)) });
@@ -465,6 +483,7 @@ app.post(
       const { rows: cats } = await client.query('SELECT * FROM categories WHERE id = $1 FOR UPDATE', [req.params.id]);
       const cat = cats[0];
       if (!cat) throw Object.assign(new Error('No such category'), { status: 404 });
+      if (cat.mode === 'showcase') throw Object.assign(new Error('Showcase categories are not voted on'), { status: 409 });
       if (cat.phase !== 'nominating') throw Object.assign(new Error('Already locked'), { status: 409 });
       const { rows: noms } = await client.query(
         'SELECT label FROM nominations WHERE category_id = $1 ORDER BY id',
@@ -513,6 +532,14 @@ app.post(
   requireAdmin,
   wrap(async (req, res) => {
     const phase = req.body.phase;
+    const cat = await getCategory(req.params.id);
+    if (!cat) return res.status(404).json({ error: 'No such category' });
+    if (cat.mode === 'showcase') {
+      // Showcase: just open or close submissions.
+      if (!['nominating', 'closed'].includes(phase)) return res.status(400).json({ error: 'Bad phase' });
+      await pool.query('UPDATE categories SET phase = $2 WHERE id = $1', [cat.id, phase]);
+      return res.json({ ok: true });
+    }
     if (!['voting', 'closed'].includes(phase)) return res.status(400).json({ error: 'Bad phase' });
     const { rowCount } = await pool.query(
       // Reopening voting hides any revealed result again, since it can still change.
@@ -529,6 +556,11 @@ app.post(
   requireAdmin,
   wrap(async (req, res) => {
     const stage = req.body.revealed ? 1 : 0;
+    const cat = await getCategory(req.params.id);
+    if (cat && cat.mode === 'showcase') {
+      await pool.query('UPDATE categories SET reveal_stage = $2 WHERE id = $1', [cat.id, stage]);
+      return res.json({ ok: true });
+    }
     // Revealing closes voting, so the result cannot shift after it is shown.
     const { rowCount } = await pool.query(
       `UPDATE categories SET reveal_stage = $2,
@@ -583,7 +615,7 @@ app.get(
   requireAdmin,
   wrap(async (req, res) => {
     const { rows: cats } = await pool.query(
-      "SELECT * FROM categories WHERE phase IN ('voting','closed') ORDER BY position, id"
+      "SELECT * FROM categories WHERE phase IN ('voting','closed') AND mode = 'vote' ORDER BY position, id"
     );
     const out = [];
     for (const c of cats)
@@ -648,6 +680,28 @@ app.post(
     if (!title) return res.status(400).json({ error: 'Empty title' });
     await pool.query('INSERT INTO extra_films (title) VALUES ($1) ON CONFLICT DO NOTHING', [title]);
     meta.ensure([title]).catch((e) => console.warn(e.message));
+    res.json({ ok: true });
+  })
+);
+
+// Showcase entries with who shared them, for the admin (to tidy up before revealing).
+app.get(
+  '/api/admin/showcase',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const { rows } = await pool.query(
+      `SELECT n.id, n.category_id, n.member, n.label FROM nominations n
+       JOIN categories c ON c.id = n.category_id WHERE c.mode = 'showcase' ORDER BY n.id`
+    );
+    res.json({ entries: rows });
+  })
+);
+
+app.delete(
+  '/api/admin/nominations/:id',
+  requireAdmin,
+  wrap(async (req, res) => {
+    await pool.query('DELETE FROM nominations WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   })
 );

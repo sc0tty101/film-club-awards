@@ -21,8 +21,9 @@
   <div id="hero" class="hero" hidden aria-hidden="true"></div>
 
   <nav class="tabs" role="tablist">
-    <button data-tab="nominate" class="active">1 · Nominate</button>
-    <button data-tab="vote">2 · Vote</button>
+    <button data-tab="nominate" class="active">Nominate</button>
+    <button data-tab="vote">Vote</button>
+    <button data-tab="showcase">Showcase</button>
     <button data-tab="results">Results</button>
     <button data-tab="admin" class="admin-tab">Admin</button>
   </nav>
@@ -36,6 +37,11 @@
     <section id="tab-vote" class="tab">
       <p class="intro">Rank every nominee from best (top) to worst. Drag them, or use the arrows. With N nominees your #1 gets N−1 points and your last gets 0. Most points wins; a tie goes to whoever has more #1 votes. You can change your ranking until voting closes.</p>
       <div id="vote-list" class="cards"></div>
+    </section>
+
+    <section id="tab-showcase" class="tab">
+      <p class="intro">No voting here: just share your favourite moments of the year. Add a few in each, and they all go up on screen on awards night, with your name on them.</p>
+      <div id="showcase-list" class="cards"></div>
     </section>
 
     <section id="tab-results" class="tab">
