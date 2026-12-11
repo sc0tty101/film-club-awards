@@ -1,0 +1,8 @@
+{
+  "_note": "Rows on the Film Club sheet's Nominations tab (2026) that name a member but no film. The sheet's own member table counts them, and the sheet is the source of truth, so Stats counts them too. Weeks 120 and 124 are week-off rows with Scott in the Who column; being the only row of their week, the sheet marks each as both the winner and the sole loser. Week 125 has a Trung row with no film and no votes. Checked against the sheet on 11 Dec 2026.",
+  "rows": [
+    { "week": "Week 120", "theme": "(Week off)", "by": "Scott", "winner": true, "loser": true },
+    { "week": "Week 124", "theme": "(Week off)", "by": "Scott", "winner": true, "loser": true },
+    { "week": "Week 125", "theme": "Venice winners (Venice Film Festival)", "by": "Trung", "winner": false, "loser": false }
+  ]
+}

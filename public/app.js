@@ -54,14 +54,22 @@ let tab = location.hash.slice(1) || (location.pathname.replace(/\/+$/, '') === '
 const drafts = new Map();
 const revealedSeen = new Set(JSON.parse(sessionStorage.getItem('revealedSeen') || '[]'));
 
-async function load() {
+let stateKey = '';
+// poll: a background refresh. It redraws only when something changed, so the
+// page does not rebuild (and re-request its images) every few seconds.
+async function load({ poll = false } = {}) {
+  let next;
   try {
-    state = await api('GET', '/api/state?member=' + encodeURIComponent(member));
+    next = await api('GET', '/api/state?member=' + encodeURIComponent(member));
   } catch (e) {
-    toast(e.message, true);
+    if (!poll) toast(e.message, true);
     return;
   }
-  await loadMeta();
+  const key = member + '|' + JSON.stringify(next);
+  const metaChanged = await loadMeta();
+  if (poll && key === stateKey && !metaChanged) return;
+  state = next;
+  stateKey = key;
   document.body.classList.toggle('voting-closed', !state.votingOpen);
   $('#nav-voting-label').textContent = state.votingOpen ? 'Awards' : 'Awards · not open yet';
   renderMemberSelect();
@@ -100,7 +108,11 @@ function showTab(name) {
   tab = name;
   document.body.dataset.tab = name;
   history.replaceState(null, '', '#' + name);
-  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('.tabs button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === name);
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(b.dataset.tab === name));
+  });
   document.querySelectorAll('.tab').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + name));
   if (name === 'results') renderResults();
   if (name === 'stats') renderStats();
@@ -129,9 +141,11 @@ async function loadMeta() {
   if (Date.now() - metaLoadedAt < 60000) return false;
   metaLoadedAt = Date.now();
   try {
-    const before = Object.keys(filmMeta).length;
+    const sig = (films) => JSON.stringify(Object.entries(films).map(([k, m]) => [k, m.tmdbId, m.poster]));
+    const before = sig(filmMeta);
     filmMeta = (await api('GET', '/api/meta')).films || {};
-    return Object.keys(filmMeta).length !== before;
+    // Changed if a film was added or re-matched (a new poster).
+    return sig(filmMeta) !== before;
   } catch {
     return false;
   }
@@ -1957,10 +1971,16 @@ async function renderPosterReport() {
 showTab(['nominate', 'vote', 'showcase', 'results', 'stats', 'admin'].includes(tab) ? tab : 'stats');
 load();
 // Keep everyone in sync (handy on awards night). Skip while someone is typing or dragging.
+// Not while the page is in the background (saves phone battery and data); it
+// catches up as soon as it is back on screen.
 setInterval(() => {
+  if (document.hidden) return;
   const a = document.activeElement;
   if (a && (a.tagName === 'INPUT' || a.tagName === 'SELECT')) return;
   if (document.querySelector('.rank-item.dragging')) return;
   if (tab === 'admin') return;
-  load();
+  load({ poll: true });
 }, 8000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && tab !== 'admin') load({ poll: true });
+});

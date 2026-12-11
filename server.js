@@ -1,6 +1,7 @@
 const path = require('path');
 const crypto = require('crypto');
 const express = require('express');
+const compression = require('compression');
 const { Pool } = require('pg');
 const { MEMBERS, CATEGORIES, MANUAL_AWARDS, MAX_NOMINATIONS } = require('./lib/config');
 const { borda, instantRunoff } = require('./lib/scoring');
@@ -8,6 +9,7 @@ const stats = require('./lib/stats');
 const { filmInsights } = require('./lib/filmstats');
 const films = require('./data/films-2026.json');
 const cast = require('./data/cast-2026.json');
+const sheetExtra = require('./data/sheet-extra-2026.json').rows;
 const { createMetaStore, SCHEMA: META_SCHEMA } = require('./lib/tmdb');
 
 const PORT = Number(process.env.PORT || 3000);
@@ -23,7 +25,29 @@ const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: process.env.PGSSL === '1' ? { rejectUnauthorized: false } : false,
 });
-const meta = createMetaStore(pool);
+// An idle client losing its connection (a database restart, say) must not take
+// the whole server down; the pool replaces it on the next query.
+pool.on('error', (e) => console.warn('Idle database connection lost:', e.message));
+
+// Data version: bumped after every successful write (and every TMDB save), so
+// derived data such as Stats and the suggestion lists is worked out once per
+// change instead of on every request. A value computed while the version
+// moved is not kept.
+let dataVersion = 0;
+const bumpData = () => dataVersion++;
+function cached(fn) {
+  const store = new Map();
+  return async (key = '') => {
+    const hit = store.get(key);
+    if (hit && hit.version === dataVersion) return hit.value;
+    const v = dataVersion;
+    const value = await fn(key);
+    if (v === dataVersion) store.set(key, { version: v, value });
+    return value;
+  };
+}
+
+const meta = createMetaStore(pool, { onChange: bumpData });
 
 // ---------------------------------------------------------------- database
 
@@ -78,6 +102,8 @@ async function migrate() {
   await pool.query(META_SCHEMA);
   await pool.query('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value JSONB NOT NULL)');
   await pool.query("ALTER TABLE categories ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'vote'");
+  await pool.query('CREATE INDEX IF NOT EXISTS nominations_category ON nominations (category_id, member)');
+  await pool.query('CREATE INDEX IF NOT EXISTS nominees_category ON nominees (category_id)');
   // Categories follow lib/config.js (wording, suggestion source, order);
   // their phase and reveal state are never touched here.
   for (const [i, c] of CATEGORIES.entries()) {
@@ -121,8 +147,23 @@ function pinOk(req) {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+// A short numeric PIN can be guessed by brute force, so an address that gets it
+// wrong too often is turned away for a while (the right PIN included).
+const PIN_TRIES = 20;
+const PIN_WINDOW_MS = 15 * 60 * 1000;
+const pinFails = new Map();
 function requireAdmin(req, res, next) {
-  if (!pinOk(req)) return res.status(403).json({ error: 'Wrong admin PIN' });
+  const now = Date.now();
+  const f = pinFails.get(req.ip);
+  if (f && now - f.since > PIN_WINDOW_MS) pinFails.delete(req.ip);
+  const fails = pinFails.get(req.ip);
+  if (fails && fails.count >= PIN_TRIES)
+    return res.status(429).json({ error: 'Too many wrong PINs. Try again in 15 minutes.' });
+  if (!pinOk(req)) {
+    if (fails) fails.count++;
+    else pinFails.set(req.ip, { count: 1, since: now });
+    return res.status(403).json({ error: 'Wrong admin PIN' });
+  }
   next();
 }
 
@@ -134,6 +175,22 @@ function requireMember(req, res, next) {
 }
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+// Runs fn(client) in one transaction.
+async function tx(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
 
 // Nominating and voting stay shut until the admin opens them (Stats is always open).
 const requireVotingOpen = wrap(async (req, res, next) => {
@@ -151,6 +208,13 @@ const WEEK_SUFFIX = / \(Week \d+\)$/;
 // How many top-billed TMDB cast members per Film of the Week join the
 // hand-made list in data/cast-2026.json for the performance awards.
 const TMDB_CAST_PER_FILM = Number(process.env.TMDB_CAST_PER_FILM || 12);
+
+// Suggestion lists only change with the extra films and TMDB data, but
+// /api/state is polled every few seconds by every phone: cache them.
+const suggestionsCached = cached(async () => {
+  const { rows } = await pool.query('SELECT title FROM extra_films ORDER BY title');
+  return suggestions(rows.map((r) => r.title));
+});
 
 async function suggestions(extra) {
   const winners = new Set();
@@ -186,9 +250,12 @@ async function suggestions(extra) {
   }
   // Top-billed cast from TMDB (gender 1 = female, 2 = male; others skipped).
   const watched = [...winners];
-  const { rows } = await pool.query('SELECT key, cast_json FROM film_meta WHERE found AND key = ANY($1)', [
-    watched.map(meta.normalise),
-  ]);
+  // Only the top-billed names are needed, so only those leave the database.
+  const { rows } = await pool.query(
+    `SELECT key, jsonb_path_query_array(cast_json, ('$[0 to ' || ($2::int - 1) || ']')::jsonpath) AS cast_json
+     FROM film_meta WHERE found AND key = ANY($1)`,
+    [watched.map(meta.normalise), Math.max(TMDB_CAST_PER_FILM, 1)]
+  );
   const castByKey = new Map(rows.map((r) => [r.key, r.cast_json || []]));
   for (const film of watched) {
     const people = castByKey.get(meta.normalise(film)) || [];
@@ -269,15 +336,21 @@ async function warmMeta() {
 
 // Results for one category. A category is either hidden or fully revealed
 // (podium, full table and the instant-runoff comparison all at once).
-async function categoryResults(cat, { full = false } = {}) {
-  const { rows: nominees } = await pool.query(
-    'SELECT id, label FROM nominees WHERE category_id = $1 ORDER BY id',
-    [cat.id]
-  );
-  const { rows: ballots } = await pool.query(
-    'SELECT ranking FROM ballots WHERE category_id = $1',
-    [cat.id]
-  );
+// Nominees and ballots for many categories in two queries (not two per category).
+async function voteData(catIds) {
+  const nominees = new Map(catIds.map((id) => [id, []]));
+  const ballots = new Map(catIds.map((id) => [id, []]));
+  if (!catIds.length) return { nominees, ballots };
+  const [n, b] = await Promise.all([
+    pool.query('SELECT id, category_id, label FROM nominees WHERE category_id = ANY($1) ORDER BY id', [catIds]),
+    pool.query('SELECT category_id, member, ranking FROM ballots WHERE category_id = ANY($1) ORDER BY category_id, member', [catIds]),
+  ]);
+  for (const r of n.rows) nominees.get(r.category_id).push({ id: r.id, label: r.label });
+  for (const r of b.rows) ballots.get(r.category_id).push({ member: r.member, ranking: r.ranking });
+  return { nominees, ballots };
+}
+
+function categoryResults(cat, { nominees, ballots }, { full = false } = {}) {
   const ids = nominees.map((n) => n.id);
   const labels = new Map(nominees.map((n) => [n.id, n.label]));
   const rankings = ballots.map((b) => b.ranking);
@@ -305,11 +378,30 @@ async function categoryResults(cat, { full = false } = {}) {
   };
 }
 
+const WEEKS = films.map((w) => ({
+  week: w.week,
+  theme: w.theme,
+  winners: w.films.filter((f) => f.winner).map((f) => f.title),
+  losers: w.films.filter((f) => !f.winner).map((f) => f.title),
+}));
+
 // ---------------------------------------------------------------- app
 
 const app = express();
+app.set('trust proxy', 1); // Railway's proxy, so req.ip is the phone's address
+app.use(compression());
 app.use(express.json({ limit: '50kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+// Ids in the URL are numbers; anything else is simply not found (rather than a database error).
+app.param('id', (req, res, next, id) => (/^\d{1,9}$/.test(id) ? next() : res.status(404).json({ error: 'Not found' })));
+// Any successful write moves the data version on, so cached reads refresh.
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD')
+    res.on('finish', () => {
+      if (res.statusCode < 400) bumpData();
+    });
+  next();
+});
 
 app.get('/healthz', (req, res) => res.send('ok'));
 // Shareable link straight to the Stats.
@@ -323,7 +415,6 @@ app.get(
     const { rows: noms } = await pool.query('SELECT category_id, member, label, id FROM nominations ORDER BY id');
     const { rows: nominees } = await pool.query('SELECT id, category_id, label FROM nominees ORDER BY id');
     const { rows: ballots } = await pool.query('SELECT category_id, member, ranking FROM ballots');
-    const { rows: extra } = await pool.query('SELECT title FROM extra_films ORDER BY title');
 
     const categories = cats.map((c) => {
       const myNoms = noms.filter((n) => n.category_id === c.id);
@@ -383,13 +474,8 @@ app.get(
       members: MEMBERS,
       maxNominations: MAX_NOMINATIONS,
       categories,
-      suggestions: await suggestions(extra.map((e) => e.title)),
-      weeks: films.map((w) => ({
-        week: w.week,
-        theme: w.theme,
-        winners: w.films.filter((f) => f.winner).map((f) => f.title),
-        losers: w.films.filter((f) => !f.winner).map((f) => f.title),
-      })),
+      suggestions: await suggestionsCached(),
+      weeks: WEEKS,
       awards: awards.map((a) =>
         a.revealed
           ? { slug: a.slug, name: a.name, blurb: a.blurb, isNew: a.is_new, revealed: true, winner: a.winner, detail: a.detail }
@@ -413,9 +499,17 @@ app.get(
     const { rows: cats } = await pool.query(
       "SELECT * FROM categories WHERE reveal_stage > 0 AND mode = 'vote' ORDER BY position, id"
     );
-    const out = [];
-    for (const c of cats) out.push({ id: c.id, name: c.name, kind: c.kind, blurb: c.blurb, ...(await categoryResults(c)) });
-    res.json({ categories: out });
+    const data = await voteData(cats.map((c) => c.id));
+    const pick = (map, id) => map.get(id);
+    res.json({
+      categories: cats.map((c) => ({
+        id: c.id,
+        name: c.name,
+        kind: c.kind,
+        blurb: c.blurb,
+        ...categoryResults(c, { nominees: pick(data.nominees, c.id), ballots: pick(data.ballots, c.id) }),
+      })),
+    });
   })
 );
 
@@ -431,19 +525,23 @@ app.post(
     if (cat.phase !== 'nominating') return res.status(409).json({ error: 'Nominations are closed for this category' });
     const label = cleanLabel(req.body.label);
     if (!label) return res.status(400).json({ error: 'Type a nomination' });
-    const { rows: mine } = await pool.query(
-      'SELECT label FROM nominations WHERE category_id = $1 AND member = $2',
-      [cat.id, req.member]
-    );
-    if (mine.some((n) => normalise(n.label) === normalise(label)))
-      return res.status(409).json({ error: 'You already nominated that' });
-    if (mine.length >= MAX_NOMINATIONS)
-      return res.status(409).json({ error: `You can nominate up to ${MAX_NOMINATIONS} per category` });
-    await pool.query('INSERT INTO nominations (category_id, member, label) VALUES ($1,$2,$3)', [
-      cat.id,
-      req.member,
-      label,
-    ]);
+    // One member's nominations in one category are checked and added under a
+    // lock, so a double tap cannot slip past the limit or add a duplicate.
+    const error = await tx(async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock($1, hashtext($2))', [cat.id, req.member]);
+      // Checked again inside the transaction: locking the category waits for this.
+      const { rows: phase } = await client.query('SELECT phase FROM categories WHERE id = $1 FOR SHARE', [cat.id]);
+      if (!phase[0] || phase[0].phase !== 'nominating') return 'Nominations are closed for this category';
+      const { rows: mine } = await client.query(
+        'SELECT label FROM nominations WHERE category_id = $1 AND member = $2',
+        [cat.id, req.member]
+      );
+      if (mine.some((n) => normalise(n.label) === normalise(label))) return 'You already nominated that';
+      if (mine.length >= MAX_NOMINATIONS) return `You can nominate up to ${MAX_NOMINATIONS} per category`;
+      await client.query('INSERT INTO nominations (category_id, member, label) VALUES ($1,$2,$3)', [cat.id, req.member, label]);
+      return null;
+    });
+    if (error) return res.status(409).json({ error });
     meta.ensure(filmsInLabel(label, cat.kind)).catch((e) => console.warn(e.message));
     res.json({ ok: true });
   })
@@ -480,11 +578,18 @@ app.put(
     const ranking = Array.isArray(req.body.ranking) ? req.body.ranking.map(Number) : [];
     if (ranking.length !== valid.size || new Set(ranking).size !== ranking.length || !ranking.every((id) => valid.has(id)))
       return res.status(400).json({ error: 'Rank every nominee exactly once' });
-    await pool.query(
-      `INSERT INTO ballots (category_id, member, ranking) VALUES ($1,$2,$3)
-       ON CONFLICT (category_id, member) DO UPDATE SET ranking = EXCLUDED.ranking, updated_at = now()`,
-      [cat.id, req.member, JSON.stringify(ranking)]
-    );
+    // The phase is checked again under a lock, so a ballot that arrives just
+    // after voting closes (or a result is revealed) is refused.
+    const { rowCount } = await tx(async (client) => {
+      const { rows } = await client.query('SELECT phase FROM categories WHERE id = $1 FOR SHARE', [cat.id]);
+      if (!rows[0] || rows[0].phase !== 'voting') return { rowCount: 0 };
+      return client.query(
+        `INSERT INTO ballots (category_id, member, ranking) VALUES ($1,$2,$3)
+         ON CONFLICT (category_id, member) DO UPDATE SET ranking = EXCLUDED.ranking, updated_at = now()`,
+        [cat.id, req.member, JSON.stringify(ranking)]
+      );
+    });
+    if (!rowCount) return res.status(409).json({ error: 'Voting is not open for this category' });
     res.json({ ok: true });
   })
 );
@@ -541,9 +646,11 @@ app.post(
   '/api/admin/categories/:id/reopen',
   requireAdmin,
   wrap(async (req, res) => {
-    await pool.query('DELETE FROM ballots WHERE category_id = $1', [req.params.id]);
-    await pool.query('DELETE FROM nominees WHERE category_id = $1', [req.params.id]);
-    await pool.query("UPDATE categories SET phase = 'nominating', reveal_stage = 0 WHERE id = $1", [req.params.id]);
+    await tx(async (client) => {
+      await client.query('DELETE FROM ballots WHERE category_id = $1', [req.params.id]);
+      await client.query('DELETE FROM nominees WHERE category_id = $1', [req.params.id]);
+      await client.query("UPDATE categories SET phase = 'nominating', reveal_stage = 0 WHERE id = $1", [req.params.id]);
+    });
     res.json({ ok: true });
   })
 );
@@ -615,18 +722,21 @@ app.delete(
   requireAdmin,
   wrap(async (req, res) => {
     const id = Number(req.params.id);
-    const { rows } = await pool.query('DELETE FROM nominees WHERE id = $1 RETURNING category_id', [id]);
-    if (rows.length) {
-      const { rows: ballots } = await pool.query('SELECT member, ranking FROM ballots WHERE category_id = $1', [
-        rows[0].category_id,
-      ]);
+    await tx(async (client) => {
+      const { rows } = await client.query('DELETE FROM nominees WHERE id = $1 RETURNING category_id', [id]);
+      if (!rows.length) return;
+      // Lock the category's ballots so a vote saved meanwhile cannot bring the nominee back.
+      const { rows: ballots } = await client.query(
+        'SELECT member, ranking FROM ballots WHERE category_id = $1 FOR UPDATE',
+        [rows[0].category_id]
+      );
       for (const b of ballots)
-        await pool.query('UPDATE ballots SET ranking = $3 WHERE category_id = $1 AND member = $2', [
+        await client.query('UPDATE ballots SET ranking = $3 WHERE category_id = $1 AND member = $2', [
           rows[0].category_id,
           b.member,
           JSON.stringify(b.ranking.filter((x) => x !== id)),
         ]);
-    }
+    });
     res.json({ ok: true });
   })
 );
@@ -638,9 +748,15 @@ app.get(
     const { rows: cats } = await pool.query(
       "SELECT * FROM categories WHERE phase IN ('voting','closed') AND mode = 'vote' ORDER BY position, id"
     );
-    const out = [];
-    for (const c of cats)
-      out.push({ id: c.id, name: c.name, kind: c.kind, phase: c.phase, revealStage: c.reveal_stage, ...(await categoryResults(c, { full: true })) });
+    const data = await voteData(cats.map((c) => c.id));
+    const out = cats.map((c) => ({
+      id: c.id,
+      name: c.name,
+      kind: c.kind,
+      phase: c.phase,
+      revealStage: c.reveal_stage,
+      ...categoryResults(c, { nominees: data.nominees.get(c.id), ballots: data.ballots.get(c.id) }, { full: true }),
+    }));
     const { rows: awards } = await pool.query('SELECT * FROM manual_awards ORDER BY position');
     res.json({ categories: out, awards });
   })
@@ -717,61 +833,63 @@ async function getSetting(key, fallback) {
 app.get(
   '/api/stats',
   wrap(async (req, res) => {
-    const { rows: cats } = await pool.query('SELECT * FROM categories ORDER BY position, id');
-    const { rows: noms } = await pool.query('SELECT category_id, member, label FROM nominations');
-    const metaAll = await meta.all({ full: true });
-    const metaByTitle = (t) => metaAll[meta.normalise(t)] || null;
-    const revealedVote = [];
-    for (const c of cats.filter((c) => c.mode === 'vote' && c.reveal_stage > 0)) {
-      const { rows: nominees } = await pool.query('SELECT id, label FROM nominees WHERE category_id = $1 ORDER BY id', [c.id]);
-      const { rows: ballots } = await pool.query('SELECT member, ranking FROM ballots WHERE category_id = $1', [c.id]);
-      revealedVote.push({ ...c, nominees, ballots });
-    }
-    const showcase = cats
-      .filter((c) => c.mode === 'showcase' && c.reveal_stage > 0)
-      .map((c) => {
-        const top = stats
-          .countBy(
-            noms.filter((n) => n.category_id === c.id),
-            (n) => normalise(n.label)
-          )
-          .filter((x) => x.value > 1)[0];
-        const label = top && noms.find((n) => n.category_id === c.id && normalise(n.label) === top.label).label;
-        return {
-          category: c.name,
-          kind: c.kind,
-          entries: noms.filter((n) => n.category_id === c.id).length,
-          favourite: top ? { label, count: top.value } : null,
-        };
-      });
-    const revealNominators = !!(await getSetting('revealNominators', false));
-    res.json({
-      club: stats.clubYear(films, MEMBERS),
-      watched: stats.watchedFilms(films, metaByTitle),
-      films: filmInsights({
-        films,
-        metaByTitle,
-        members: MEMBERS,
-        revealed: revealedVote,
-        filmsInLabel,
-        // Who nominated what in the awards stays hidden until the admin turns it on.
-        awardPicks: revealNominators
-          ? noms.flatMap((n) => {
-              const c = cats.find((c) => c.id === n.category_id);
-              return c ? filmsInLabel(n.label, c.kind).map((title) => ({ member: n.member, title })) : [];
-            })
-          : [],
-      }),
-      nominations: stats.awardNominations(noms, cats, MEMBERS, filmsInLabel),
-      voting: stats.votingInsights(revealedVote, MEMBERS, filmsInLabel),
-      showcase,
-      revealedCategories: revealedVote.length,
-      votedCategories: cats.filter((c) => c.mode === 'vote').length,
-      nominators: revealNominators ? stats.nominatorInsights(revealedVote, noms, MEMBERS, normalise) : null,
-      revealNominators,
-    });
+    res.json(await statsCached());
   })
 );
+
+// Worked out once per change to the data (see dataVersion), not per request.
+const statsCached = cached(async () => {
+  const { rows: cats } = await pool.query('SELECT * FROM categories ORDER BY position, id');
+  const { rows: noms } = await pool.query('SELECT category_id, member, label FROM nominations ORDER BY id');
+  const metaAll = await meta.all({ full: true });
+  const metaByTitle = (t) => metaAll[meta.normalise(t)] || null;
+  const revealedCats = cats.filter((c) => c.mode === 'vote' && c.reveal_stage > 0);
+  const data = await voteData(revealedCats.map((c) => c.id));
+  const revealedVote = revealedCats.map((c) => ({ ...c, nominees: data.nominees.get(c.id), ballots: data.ballots.get(c.id) }));
+  const showcase = cats
+    .filter((c) => c.mode === 'showcase' && c.reveal_stage > 0)
+    .map((c) => {
+      const top = stats
+        .countBy(
+          noms.filter((n) => n.category_id === c.id),
+          (n) => normalise(n.label)
+        )
+        .filter((x) => x.value > 1)[0];
+      const label = top && noms.find((n) => n.category_id === c.id && normalise(n.label) === top.label).label;
+      return {
+        category: c.name,
+        kind: c.kind,
+        entries: noms.filter((n) => n.category_id === c.id).length,
+        favourite: top ? { label, count: top.value } : null,
+      };
+    });
+  const revealNominators = !!(await getSetting('revealNominators', false));
+  return {
+    club: stats.clubYear(films, MEMBERS, sheetExtra),
+    watched: stats.watchedFilms(films, metaByTitle),
+    films: filmInsights({
+      films,
+      metaByTitle,
+      members: MEMBERS,
+      revealed: revealedVote,
+      filmsInLabel,
+      // Who nominated what in the awards stays hidden until the admin turns it on.
+      awardPicks: revealNominators
+        ? noms.flatMap((n) => {
+            const c = cats.find((c) => c.id === n.category_id);
+            return c ? filmsInLabel(n.label, c.kind).map((title) => ({ member: n.member, title })) : [];
+          })
+        : [],
+    }),
+    nominations: stats.awardNominations(noms, cats, MEMBERS, filmsInLabel),
+    voting: stats.votingInsights(revealedVote, MEMBERS, filmsInLabel),
+    showcase,
+    revealedCategories: revealedVote.length,
+    votedCategories: cats.filter((c) => c.mode === 'vote').length,
+    nominators: revealNominators ? stats.nominatorInsights(revealedVote, noms, MEMBERS, normalise) : null,
+    revealNominators,
+  };
+});
 
 app.post(
   '/api/admin/settings',
@@ -892,13 +1010,21 @@ app.post(
 );
 
 app.use((err, req, res, next) => {
+  // Bad request bodies (broken JSON, too large) are the client's mistake, not a crash.
+  if (err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: 'Bad request' });
   console.error(err);
   res.status(500).json({ error: 'Something went wrong' });
 });
 
 migrate()
   .then(() => {
-    app.listen(PORT, () => console.log(`Film Club Awards listening on ${PORT}`));
+    const server = app.listen(PORT, () => console.log(`Film Club Awards listening on ${PORT}`));
+    // Railway stops the old container with SIGTERM on each deploy: finish the
+    // requests in flight (a vote being saved, say) before exiting.
+    process.on('SIGTERM', () => {
+      server.close(() => pool.end().finally(() => process.exit(0)));
+      setTimeout(() => process.exit(0), 8000).unref();
+    });
     warmMeta().catch((e) => console.warn('Poster warm-up failed:', e.message));
   })
   .catch((e) => {
