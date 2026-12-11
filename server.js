@@ -838,7 +838,7 @@ app.get(
   '/api/admin/cast-audit',
   requireAdmin,
   wrap(async (req, res) => {
-    const metaAll = await meta.all();
+    const metaAll = await meta.all({ full: true });
     const metaByTitle = (t) => metaAll[meta.normalise(t)] || null;
     res.json({ enabled: meta.enabled, pending: meta.pending(), ...stats.castAudit(films, metaByTitle) });
   })

@@ -1230,7 +1230,17 @@ async function renderStats() {
           )
         )
       );
-    if (w.directors.length) out.push(section('Directors on repeat', null, bars(w.directors)));
+    if (w.directors.length)
+      out.push(
+        scoped(
+          `Films of the Week only (${w.matched})`,
+          section(
+            'Directors on repeat',
+            `${w.matched} Films of the Week came from ${w.directorCount} different directors. ${w.directors.length === 1 ? 'Only one has' : `Only ${w.directors.length} have`} more than one.`,
+            bars(w.directors, { sub: (r) => r.films.join(', ') })
+          )
+        )
+      );
   }
 
   // 4. Awards nominations
@@ -1610,6 +1620,7 @@ async function renderCastAudit() {
         h('span.audit-title', f.title),
         h('span.audit-weeks', f.weeks.join(', ')),
         h('span.audit-num', f.tmdbId ? `${f.counted} counted` : '—'),
+        f.directors ? h('span.audit-weeks', 'dir. ' + f.directors) : null,
         f.flags.length ? h('span.audit-flag', f.flags.join(' · ')) : null
       ),
       h(
