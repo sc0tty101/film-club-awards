@@ -48,8 +48,9 @@ async function api(method, url, body, admin) {
 
 let state = null;
 let member = localStorage.getItem('member') || '';
-// /stats is the shareable link; with no link the site opens on Stats until voting opens.
-let tab = location.hash.slice(1) || (location.pathname.replace(/\/+$/, '') === '/stats' ? 'stats' : '');
+// /stats and /weeks are shareable links; with no link the site opens on Stats until voting opens.
+const PATH_TABS = { '/stats': 'stats', '/weeks': 'weeks' };
+let tab = location.hash.slice(1) || PATH_TABS[location.pathname.replace(/\/+$/, '')] || '';
 // Unsaved ranking edits, per category id, so a refresh does not undo dragging.
 const drafts = new Map();
 const revealedSeen = new Set(JSON.parse(sessionStorage.getItem('revealedSeen') || '[]'));
@@ -116,6 +117,7 @@ function showTab(name) {
   document.querySelectorAll('.tab').forEach((s) => s.classList.toggle('active', s.id === 'tab-' + name));
   if (name === 'results') renderResults();
   if (name === 'stats') renderStats();
+  if (name === 'weeks') renderWeeks();
   if (name === 'admin') renderAdmin();
 }
 document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -1502,6 +1504,92 @@ function filmOf(r) {
   return parts[parts.length - 1];
 }
 
+// ------------------------------------------------------------ weeks
+
+// Every week from the sheet, newest first, searchable by film title.
+let weeksData = null;
+let weeksPainted = '';
+
+async function renderWeeks() {
+  try {
+    const metaChanged = await loadMeta();
+    if (!weeksData) weeksData = (await api('GET', '/api/weeks')).weeks;
+    else if (!metaChanged && weeksPainted) return filterWeeks();
+  } catch (e) {
+    toast(e.message, true);
+    return;
+  }
+  const box = $('#weeks-list');
+  box.replaceChildren(...weeksData.map(weekCard));
+  weeksPainted = 'yes';
+  filterWeeks();
+}
+
+function weekCard(w) {
+  const films = w.off
+    ? [h('p.week-off', 'Week off. No film this week.')]
+    : [
+        h(
+          'ol.week-films',
+          w.films.map((f) => {
+            const m = f.title ? metaFor(f.title) : null;
+            return h(
+              'li.wf' + (f.winner ? '.won' : '') + (f.last ? '.last' : ''),
+              { dataset: { key: f.title ? norm(f.title) : '' } },
+              h('span.wf-place', f.placeLabel || (f.winner && f.title ? '★' : '–')),
+              m && m.poster ? h('img.wf-poster', { src: IMG + 'w92' + m.poster, alt: '', loading: 'lazy' }) : h('span.wf-poster.blank', { 'aria-hidden': 'true' }),
+              h(
+                'span.wf-text',
+                h('span.wf-title', f.title || 'No film'),
+                h('span.sub', f.title ? [f.by ? `Picked by ${f.by}` : null, m && m.year ? String(m.year) : null] : [`${f.by}'s row on the sheet has no film`].filter(Boolean).join(' · '))
+              ),
+              f.winner && f.title ? h('span.wf-tag.won', w.noVote ? 'Film of the Week' : 'Won') : f.last ? h('span.wf-tag.last', 'Last') : null,
+              h('span.wf-votes', typeof f.votes === 'number' ? `${f.votes} vote${f.votes === 1 ? '' : 's'}` : '')
+            );
+          })
+        ),
+        w.noVote && w.films.length === 1 ? h('p.meta', 'No vote this week: one film.') : null,
+      ];
+  return h(
+    'article.card.week-card' + (w.off ? '.off' : ''),
+    { dataset: { num: String(w.num) } },
+    h(
+      'header.week-head',
+      h('h2', w.week, w.off ? h('span.serif', ' (Week off)') : null),
+      h('p.week-dates', `${w.start} – ${w.end}`),
+      w.off ? null : h('p.week-theme', w.theme)
+    ),
+    h('div.week-body', ...films)
+  );
+}
+
+function filterWeeks() {
+  const raw = $('#week-q').value.trim();
+  const q = norm(raw);
+  const num = raw.match(/^(?:week\s*)?(\d{1,3})$/i);
+  let shown = 0;
+  const cards = document.querySelectorAll('#weeks-list .week-card');
+  cards.forEach((card) => {
+    let hit = !q;
+    card.querySelectorAll('.wf').forEach((li) => {
+      const match = !!q && !!li.dataset.key && li.dataset.key.includes(q);
+      li.classList.toggle('hit', match);
+      if (match) hit = true;
+    });
+    if (num && card.dataset.num === num[1]) hit = true;
+    card.hidden = !hit;
+    if (hit) shown++;
+  });
+  const count = $('#week-count');
+  count.textContent = q ? (shown ? `${shown} week${shown === 1 ? '' : 's'}` : 'No week has that film') : `${cards.length} weeks`;
+}
+$('#week-q').addEventListener('input', filterWeeks);
+// The search bar sticks just under the header, whatever height the header wraps to.
+const setTopHeight = () => document.documentElement.style.setProperty('--top-h', $('.top').offsetHeight + 'px');
+setTopHeight();
+addEventListener('resize', setTopHeight);
+if (document.fonts) document.fonts.ready.then(setTopHeight);
+
 // ------------------------------------------------------------ admin
 
 $('#pin-form').addEventListener('submit', async (e) => {
@@ -1968,7 +2056,7 @@ async function renderPosterReport() {
 
 // ------------------------------------------------------------ boot
 
-showTab(['nominate', 'vote', 'showcase', 'results', 'stats', 'admin'].includes(tab) ? tab : 'stats');
+showTab(['nominate', 'vote', 'showcase', 'results', 'stats', 'weeks', 'admin'].includes(tab) ? tab : 'stats');
 load();
 // Keep everyone in sync (handy on awards night). Skip while someone is typing or dragging.
 // Not while the page is in the background (saves phone battery and data); it

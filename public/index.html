@@ -18,6 +18,7 @@
     </a>
     <nav class="tabs" role="tablist" aria-label="Sections">
       <button data-tab="stats" class="active">Stats</button>
+      <button data-tab="weeks">Weeks</button>
       <span class="nav-group" id="nav-voting-label">Awards</span>
       <button data-tab="nominate" class="voting-tab"><span class="n">01</span>Nominate</button>
       <button data-tab="vote" class="voting-tab"><span class="n">02</span>Vote</button>
@@ -82,6 +83,19 @@
         <p class="intro">Club numbers come from the sheet. Voting stats unlock as each award is revealed.</p>
       </header>
       <div id="stats-list" class="cards"></div>
+    </section>
+
+    <section id="tab-weeks" class="tab">
+      <header class="tab-head">
+        <p class="eyebrow">Weeks — every week of 2026</p>
+        <h2>What was up against what. <span class="serif">Week by week.</span></h2>
+        <p class="intro">Every week from the sheet: the films, who picked them, the votes and where each one finished. Search for a film to find its week.</p>
+      </header>
+      <div class="week-search">
+        <input id="week-q" type="search" placeholder="Search a film, e.g. Moonlight" autocomplete="off" aria-label="Search by film title">
+        <span id="week-count" class="week-count" aria-live="polite"></span>
+      </div>
+      <div id="weeks-list" class="cards"></div>
     </section>
 
     <section id="tab-admin" class="tab">

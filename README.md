@@ -17,6 +17,10 @@ Eddy Curry, Merrence Talick, Best and Worst Theme Week and Quote of the Year are
 
 The Stats tab shows the 2026 club year from the sheet (weekly wins, last places, close votes, films that kept coming back). With TMDB it also shows the watched films: decades, runtimes, ratings, and the actors and directors we saw most. Then come awards nominations, and voting insights such as who's most in tune with the group, the closest finishes and multiple winners. Voting insights only cover revealed awards. Who nominated what stays hidden until Scott ticks "Show who nominated what" in Admin.
 
+### Weeks
+
+The Weeks tab (shareable at `/weeks`) recaps every 2026 week from the sheet, newest first: the films that were up against each other, who picked each, the votes, where each one finished (ties share a place, like =1st) and which one won. Week-off weeks (120, 124, 126, 127 and 129) are listed as "(Week off)". Search by film title to find what a film was up against. It uses only the sheet snapshot and the stored posters, with no TMDB calls, and nothing from the awards.
+
 ### Scoring
 
 Borda ranked scoring. With N nominees, a #1 ranking earns N−1 points, #2 earns N−2, and so on down to 0 for last. Most points wins. A tie on points goes to whoever has more #1 votes, then more #2 votes, and so on. The full results also show who would have won under instant-runoff, for comparison.
@@ -41,7 +45,7 @@ With `TMDB_API_KEY` set, the app looks up every 2026 film on TMDB at start-up, p
 
 ## Data
 
-`data/cast-2026.json` lists the main cast of each 2026 Film of the Week, with its leads marked. The performance awards suggest from it plus the top-billed TMDB cast (`TMDB_CAST_PER_FILM`, default 12). Scene Stealer leaves out the leads and the top-billed name. `data/films-2026.json` is a snapshot of the 2026 weeks (Week 87 to 136) from the Film Club sheet, taken on 10 Dec 2026. Films watched after that can be added from Admin. `data/sheet-extra-2026.json` holds the few sheet rows that name a member but no film (week-off rows); the sheet's member table counts them, so the Stats tab does too, and `npm test` checks the per-member numbers against the sheet. The categories and non-voting awards are listed in `lib/config.js`. They're added to the database on first start, and existing rows are never overwritten.
+`data/cast-2026.json` lists the main cast of each 2026 Film of the Week, with its leads marked. The performance awards suggest from it plus the top-billed TMDB cast (`TMDB_CAST_PER_FILM`, default 12). Scene Stealer leaves out the leads and the top-billed name. `data/films-2026.json` is a snapshot of the 2026 weeks (Week 87 to 136) from the Film Club sheet, taken on 10 Dec 2026. Films watched after that can be added from Admin. `data/weeks-off-2026.json` lists the sheet's week-off weeks with their dates, for the Weeks tab. `data/sheet-extra-2026.json` holds the few sheet rows that name a member but no film (week-off rows); the sheet's member table counts them, so the Stats tab does too, and `npm test` checks the per-member numbers against the sheet. The categories and non-voting awards are listed in `lib/config.js`. They're added to the database on first start, and existing rows are never overwritten.
 
 ## Local
 
