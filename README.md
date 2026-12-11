@@ -33,7 +33,7 @@ With `TMDB_API_KEY` set, the app looks up every 2026 film on TMDB at start-up, p
 
 ## Data
 
-`data/cast-2026.json` lists the main cast of each 2026 Film of the Week, and the performance awards suggest from it. `data/films-2026.json` is a snapshot of the 2026 weeks (Week 87 to 136) from the Film Club sheet, taken on 10 Dec 2026. Films watched after that can be added from Admin. The categories and non-voting awards are listed in `lib/config.js`. They're added to the database on first start, and existing rows are never overwritten.
+`data/cast-2026.json` lists the main cast of each 2026 Film of the Week, with its leads marked. The performance awards suggest from it plus the top-billed TMDB cast (`TMDB_CAST_PER_FILM`, default 12). Scene Stealer leaves out the leads and the top-billed name. `data/films-2026.json` is a snapshot of the 2026 weeks (Week 87 to 136) from the Film Club sheet, taken on 10 Dec 2026. Films watched after that can be added from Admin. The categories and non-voting awards are listed in `lib/config.js`. They're added to the database on first start, and existing rows are never overwritten.
 
 ## Local
 

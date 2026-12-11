@@ -138,18 +138,19 @@ async function getCategory(id) {
 
 const WEEK_SUFFIX = / \(Week \d+\)$/;
 
-function suggestions(extra) {
+// How many top-billed TMDB cast members per Film of the Week join the
+// hand-made list in data/cast-2026.json for the performance awards.
+const TMDB_CAST_PER_FILM = Number(process.env.TMDB_CAST_PER_FILM || 12);
+
+async function suggestions(extra) {
   const winners = new Set();
   const any = new Set();
   const losers = new Set();
   const weeks = [];
-  const pairs = [];
   for (const w of films) {
-    const won = w.films.filter((f) => f.winner).map((f) => f.title);
     for (const f of w.films) {
       any.add(f.title);
       if (f.winner) winners.add(f.title);
-      else if (won.length) pairs.push(`${f.title} over ${won[0]}`);
     }
     if (w.films.length > 1) weeks.push(`${w.theme} (${w.week})`);
   }
@@ -158,22 +159,53 @@ function suggestions(extra) {
     winners.add(t);
     any.add(t);
   }
-  const he = [];
-  const she = [];
+  const he = new Map();
+  const she = new Map();
+  const support = new Map();
+  // Leads per film (data/cast-2026.json) stay out of Scene Stealer.
+  const leads = new Set(cast.flatMap((c) => (c.leads || []).map((n) => meta.normalise(`${n} – ${c.film}`))));
+  const add = (map, name, film, supporting) => {
+    const label = `${name} – ${film}`;
+    const key = meta.normalise(label);
+    if (map && !he.has(key) && !she.has(key)) map.set(key, label);
+    if (supporting && !leads.has(key)) support.set(key, label);
+  };
   for (const c of cast) {
-    for (const n of c.he) he.push(`${n} – ${c.film}`);
-    for (const n of c.she) she.push(`${n} – ${c.film}`);
+    for (const n of c.he) add(he, n, c.film, true);
+    for (const n of c.she) add(she, n, c.film, true);
   }
-  const sort = (s) => [...s].sort((a, b) => a.localeCompare(b));
+  // Top-billed cast from TMDB (gender 1 = female, 2 = male; others skipped).
+  const watched = [...winners];
+  const { rows } = await pool.query('SELECT key, cast_json FROM film_meta WHERE found AND key = ANY($1)', [
+    watched.map(meta.normalise),
+  ]);
+  const castByKey = new Map(rows.map((r) => [r.key, r.cast_json || []]));
+  for (const film of watched) {
+    const people = castByKey.get(meta.normalise(film)) || [];
+    people.slice(0, TMDB_CAST_PER_FILM).forEach((p, i) => {
+      // Top billing counts as a lead for Scene Stealer.
+      const map = p.gender === 2 ? he : p.gender === 1 ? she : null;
+      add(map, p.name, film, i > 0);
+    });
+  }
+  const sort = (s) => {
+    // One entry per title, ignoring case and punctuation differences.
+    const seen = new Map();
+    for (const t of s) if (!seen.has(meta.normalise(t))) seen.set(meta.normalise(t), t);
+    return [...seen.values()].sort((a, b) => a.localeCompare(b));
+  };
   return {
     winner: sort(winners),
     any: sort(any),
     loser: sort(losers),
     week: weeks,
-    pair: pairs,
-    'cast-he': sort(he),
-    'cast-she': sort(she),
-    'cast-all': sort(he.concat(she)),
+    // pair: the Eddy Curry picker uses the weeks list (week, then its losing films)
+    pair: [],
+    scene: sort(winners),
+    'cast-he': sort(he.values()),
+    'cast-she': sort(she.values()),
+    'cast-all': sort([...he.values(), ...she.values()]),
+    'cast-support': sort(support.values()),
     text: [],
     quote: [],
   };
@@ -184,12 +216,22 @@ function suggestions(extra) {
 function filmsInLabel(label, kind) {
   if (kind === 'week' || kind === 'quote') return [];
   const s = String(label).trim();
+  if (kind === 'scene') return [sceneFilm(s)];
   if (WEEK_SUFFIX.test(s)) return [];
-  const dash = s.split(/\s[–—-]\s/);
-  if (dash.length > 1) return [dash[dash.length - 1]];
-  const over = s.split(/\s+over\s+/i);
+  const body = s.replace(/^Week \d+:\s*/, '');
+  const over = body.split(/\s+over\s+/i);
   if (over.length === 2) return over;
-  return [s];
+  const dash = body.split(/\s[–—-]\s/);
+  if (dash.length > 1) return [dash[dash.length - 1]];
+  return [body];
+}
+
+// "Film: scene" -> Film. Titles can contain colons ("Alien: Romulus"), so a
+// known film at the start wins; otherwise everything before the first ": ".
+const KNOWN_FILMS = [...new Set(films.flatMap((w) => w.films.map((f) => f.title)))].sort((a, b) => b.length - a.length);
+function sceneFilm(label) {
+  const known = KNOWN_FILMS.find((t) => label.toLowerCase().startsWith(t.toLowerCase() + ':'));
+  return known || label.split(/:\s/)[0];
 }
 
 async function warmMeta() {
@@ -305,8 +347,13 @@ app.get(
       members: MEMBERS,
       maxNominations: MAX_NOMINATIONS,
       categories,
-      suggestions: suggestions(extra.map((e) => e.title)),
-      weeks: films.map((w) => ({ week: w.week, theme: w.theme, winners: w.films.filter((f) => f.winner).map((f) => f.title) })),
+      suggestions: await suggestions(extra.map((e) => e.title)),
+      weeks: films.map((w) => ({
+        week: w.week,
+        theme: w.theme,
+        winners: w.films.filter((f) => f.winner).map((f) => f.title),
+        losers: w.films.filter((f) => !f.winner).map((f) => f.title),
+      })),
       awards: awards.map((a) =>
         a.revealed
           ? { slug: a.slug, name: a.name, blurb: a.blurb, isNew: a.is_new, revealed: true, winner: a.winner, detail: a.detail }

@@ -168,3 +168,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .report-text a { color: var(--gold); }
 .fix-row { display: flex; gap: 6px; }
 .fix-row input { flex: 1; min-width: 0; padding: 5px 8px; font-size: 13px; }
+.stack { display: grid; gap: 8px; }
+.stack select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; width: 100%; }
+.stack select:disabled { opacity: .5; }
+.pick-preview { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.pick-preview:empty { display: none; }

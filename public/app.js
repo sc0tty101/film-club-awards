@@ -138,8 +138,29 @@ const metaFor = (title) => filmMeta[norm(title)] || null;
 //   "Actor – Film" -> the actor's photo (else the poster), "Film (year)"
 //   "Loser over Winner" -> the loser's poster
 //   "Theme (Week 90)" -> the poster of that week's winner
+// "Film: scene" -> Film (titles can contain colons, so known films win).
+function sceneFilm(label) {
+  const known = (state && state.suggestions.scene) || [];
+  const hit = known
+    .filter((t) => label.toLowerCase().startsWith(t.toLowerCase() + ':'))
+    .sort((a, b) => b.length - a.length)[0];
+  return hit || label.split(/:\s/)[0];
+}
+
+const posterOf = (m) => (m && m.poster ? IMG + 'w154' + m.poster : null);
+
 function visualFor(label, kind) {
   const s = String(label || '').trim();
+  if (kind === 'scene') {
+    const film = sceneFilm(s);
+    const m = metaFor(film);
+    return { img: posterOf(m), sub: [m && m.year, m && m.director].filter(Boolean).join(' · ') };
+  }
+  const pair = s.match(/^(Week \d+):\s*(.+?)\s+over\s+(.+)$/i);
+  if (pair) {
+    const w = state && state.weeks.find((x) => x.week === pair[1]);
+    return { img: posterOf(metaFor(pair[2])), sub: w ? w.theme : '' };
+  }
   const week = s.match(/\((Week \d+)\)$/);
   if (week && state && state.weeks) {
     const w = state.weeks.find((x) => x.week === week[1]);
@@ -152,11 +173,13 @@ function visualFor(label, kind) {
     const film = dash[dash.length - 1];
     const who = dash.slice(0, -1).join(' – ');
     const m = metaFor(film);
-    const person = m && (m.cast || []).find((c) => norm(c.name) === norm(who) && c.profile_path);
+    const person = m && (m.cast || []).find((c) => norm(c.name) === norm(who));
+    const photo = person && person.profile_path;
+    const filmText = m && m.year ? `${film} (${m.year})` : film;
     return {
-      img: person ? IMG + 'w185' + person.profile_path : m && m.poster ? IMG + 'w154' + m.poster : null,
-      round: !!person,
-      sub: m && m.year ? `${film} (${m.year})` : film,
+      img: photo ? IMG + 'w185' + photo : m && m.poster ? IMG + 'w154' + m.poster : null,
+      round: !!photo,
+      sub: person && person.character ? `${filmText} · as ${person.character}` : filmText,
     };
   }
   const over = s.split(/\s+over\s+/i);
@@ -317,17 +340,21 @@ function renderNominate() {
               toast(err.message, true);
             }
       };
-      const form = h(
-        'form.row',
-        {
-          onsubmit: (e) => {
-            e.preventDefault();
-            submitNomination();
+      let form;
+      if (cat.kind === 'pair') form = pairForm(cat, full);
+      else if (cat.kind === 'scene') form = sceneForm(cat, full, typing);
+      else
+        form = h(
+          'form.row',
+          {
+            onsubmit: (e) => {
+              e.preventDefault();
+              submitNomination();
+            },
           },
-        },
-        full ? input : combo(cat, input, submitNomination),
-        h('button', { type: 'submit', disabled: full }, 'Nominate')
-      );
+          full ? input : combo(cat, input, submitNomination),
+          h('button', { type: 'submit', disabled: full }, 'Nominate')
+        );
       const others = cat.shortlist.filter(
         (s) => !cat.myNominations.some((m) => m.label.toLowerCase() === s.toLowerCase())
       );
@@ -379,6 +406,100 @@ function renderNominate() {
     const again = box.querySelector(`input[data-cat="${focused}"]`);
     if (again) again.focus();
   }
+}
+
+async function nominate(cat, label, clear) {
+  try {
+    await api('POST', `/api/categories/${cat.id}/nominations`, { member, label });
+    if (clear) clear(); // before the refresh, which keeps whatever is still typed
+    toast('Nominated: ' + label);
+    await load();
+    return true;
+  } catch (err) {
+    toast(err.message, true);
+    return false;
+  }
+}
+
+// Eddy Curry: pick the week, then a film that lost that week.
+function pairForm(cat, full) {
+  const weeks = state.weeks.filter((w) => w.losers.length && w.winners.length);
+  const weekSel = h(
+    'select',
+    { disabled: full, dataset: { cat: cat.id } },
+    h('option', { value: '' }, 'Pick the week…'),
+    weeks.map((w) => h('option', { value: w.week }, `${w.week}: ${w.theme} (won by ${w.winners.join(' & ')})`))
+  );
+  const filmSel = h('select', { disabled: true }, h('option', { value: '' }, 'Then the film that should have won…'));
+  const preview = h('div.pick-preview');
+  const button = h('button', { type: 'submit', disabled: true }, 'Nominate');
+  const week = () => weeks.find((w) => w.week === weekSel.value);
+  const paintPreview = () => {
+    const w = week();
+    if (!w || !filmSel.value) return preview.replaceChildren();
+    const v = visualFor(`${w.week}: ${filmSel.value} over ${w.winners.join(' & ')}`, 'pair');
+    preview.replaceChildren(thumb(v, 'thumb'), h('span', `${filmSel.value} should have beaten ${w.winners.join(' & ')}`));
+  };
+  weekSel.addEventListener('change', () => {
+    const w = week();
+    filmSel.replaceChildren(
+      h('option', { value: '' }, w ? 'Which film should have won?' : 'Then the film that should have won…'),
+      ...(w ? w.losers.map((t) => h('option', { value: t }, t)) : [])
+    );
+    filmSel.disabled = !w;
+    button.disabled = true;
+    paintPreview();
+  });
+  filmSel.addEventListener('change', () => {
+    button.disabled = !filmSel.value;
+    paintPreview();
+  });
+  return h(
+    'form.stack',
+    {
+      onsubmit: (e) => {
+        e.preventDefault();
+        const w = week();
+        if (w && filmSel.value) nominate(cat, `${w.week}: ${filmSel.value} over ${w.winners.join(' & ')}`);
+      },
+    },
+    weekSel,
+    filmSel,
+    preview,
+    h('div', button)
+  );
+}
+
+// Merrence Talick: pick a film, then describe the scene. The nominee is "Film: scene".
+function sceneForm(cat, full, typing) {
+  const filmInput = h('input', { type: 'text', placeholder: full ? 'You have used all your nominations' : 'Film', disabled: full, maxLength: 120, dataset: { cat: cat.id } });
+  const sceneInput = h('input', { type: 'text', placeholder: cat.placeholder || 'Describe the scene or shot', disabled: full, maxLength: 160, dataset: { cat: cat.id + '-scene' } });
+  filmInput.value = typing[cat.id] || '';
+  sceneInput.value = typing[cat.id + '-scene'] || '';
+  const submit = async () => {
+    const film = filmInput.value.trim();
+    const scene = sceneInput.value.trim();
+    if (!film) return filmInput.focus();
+    if (!scene) return sceneInput.focus();
+    await nominate(cat, `${film}: ${scene}`, () => {
+      filmInput.value = '';
+      sceneInput.value = '';
+    });
+  };
+  // Picking a film from the list moves on to the scene box instead of submitting.
+  const picker = full ? filmInput : combo(cat, filmInput, () => sceneInput.focus());
+  return h(
+    'form.stack',
+    {
+      onsubmit: (e) => {
+        e.preventDefault();
+        submit();
+      },
+    },
+    picker,
+    sceneInput,
+    h('div', h('button', { type: 'submit', disabled: full }, 'Nominate'))
+  );
 }
 
 // ------------------------------------------------------------ phase 2
