@@ -463,3 +463,35 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .audit-cast { columns: 3 220px; column-gap: 24px; font-size: 13px; padding-left: 22px; margin: 8px 0 4px; color: var(--ink-2); }
 .audit-cast li { break-inside: avoid; padding: 2px 0; }
 .audit-cast li.uncredited { opacity: .45; }
+
+/* Stats: decade timeline */
+.timeline { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 180px; align-items: end; margin: 6px 0 14px; }
+.tl-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; height: 100%; text-align: center; min-width: 0; }
+.tl-bar { display: block; background: var(--bar); border-radius: 4px 4px 0 0; min-height: 1px; transform-origin: bottom; animation: rise .8s var(--ease) both; }
+.tl-col.lead .tl-bar { background: var(--accent); }
+.tl-col:hover .tl-bar { background: var(--ink); }
+.tl-value { font-family: var(--mono); font-size: 11px; color: var(--ink-2); padding-bottom: 4px; }
+.tl-label { font-family: var(--mono); font-size: 10px; color: var(--muted); border-top: 1px solid var(--ink); padding-top: 6px; letter-spacing: .02em; }
+@keyframes rise { from { transform: scaleY(0); } }
+.stat-card .label.gap { margin-top: 26px; }
+/* Stats: taste profiles */
+.taste { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 24px; }
+.taste-card { border-top: 1px solid var(--ink); padding: 14px 0 20px; }
+.taste-name { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.taste-genre { font-family: var(--serif); font-style: italic; font-size: 30px; line-height: 1.05; margin: 6px 0 2px; color: var(--accent); }
+.taste-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 14px 0 0; font-size: 13px; }
+.taste-card dt { color: var(--muted); }
+.taste-card dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .tl-bar { animation: none; } }
+@media (max-width: 600px) { .timeline { height: 140px; gap: 2px; } .tl-label { font-size: 9px; } }
+
+/* Stats: habits */
+.habit-row { display: grid; grid-template-columns: 140px 1fr; gap: 6px 24px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.habit-row:first-child { border-top-color: var(--ink); }
+.habit-name { font-family: var(--serif); font-style: italic; font-size: 26px; line-height: 1; display: flex; flex-direction: column; gap: 6px; }
+.habit-name .sub { font-family: var(--sans, inherit); font-style: normal; font-size: 12px; }
+.habit-row ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; line-height: 1.4; }
+.habit-row li::before { content: '—'; color: var(--accent); margin-right: 8px; }
+@media (max-width: 600px) { .habit-row { grid-template-columns: 1fr; } }
+.habit-row li { padding-left: 24px; text-indent: -24px; }
+@media (max-width: 600px) { .stat-card .tiles { grid-template-columns: 1fr 1fr; gap: 0 16px; } .stat-card .tile { flex-direction: column; gap: 10px; } }

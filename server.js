@@ -5,6 +5,7 @@ const { Pool } = require('pg');
 const { MEMBERS, CATEGORIES, MANUAL_AWARDS, MAX_NOMINATIONS } = require('./lib/config');
 const { borda, instantRunoff } = require('./lib/scoring');
 const stats = require('./lib/stats');
+const { filmInsights } = require('./lib/filmstats');
 const films = require('./data/films-2026.json');
 const cast = require('./data/cast-2026.json');
 const { createMetaStore, SCHEMA: META_SCHEMA } = require('./lib/tmdb');
@@ -706,7 +707,7 @@ app.get(
   wrap(async (req, res) => {
     const { rows: cats } = await pool.query('SELECT * FROM categories ORDER BY position, id');
     const { rows: noms } = await pool.query('SELECT category_id, member, label FROM nominations');
-    const metaAll = await meta.all();
+    const metaAll = await meta.all({ full: true });
     const metaByTitle = (t) => metaAll[meta.normalise(t)] || null;
     const revealedVote = [];
     for (const c of cats.filter((c) => c.mode === 'vote' && c.reveal_stage > 0)) {
@@ -735,6 +736,20 @@ app.get(
     res.json({
       club: stats.clubYear(films, MEMBERS),
       watched: stats.watchedFilms(films, metaByTitle),
+      films: filmInsights({
+        films,
+        metaByTitle,
+        members: MEMBERS,
+        revealed: revealedVote,
+        filmsInLabel,
+        // Who nominated what in the awards stays hidden until the admin turns it on.
+        awardPicks: revealNominators
+          ? noms.flatMap((n) => {
+              const c = cats.find((c) => c.id === n.category_id);
+              return c ? filmsInLabel(n.label, c.kind).map((title) => ({ member: n.member, title })) : [];
+            })
+          : [],
+      }),
       nominations: stats.awardNominations(noms, cats, MEMBERS, filmsInLabel),
       voting: stats.votingInsights(revealedVote, MEMBERS, filmsInLabel),
       showcase,

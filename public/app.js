@@ -819,6 +819,196 @@ function bars(rows, { format = String, sub, img, max } = {}) {
   );
 }
 
+const money = (n) => (n >= 1e9 ? `$${(n / 1e9).toFixed(1)}b` : n >= 1e6 ? `$${Math.round(n / 1e6)}m` : `$${Math.round(n / 1e3)}k`);
+const listFilms = (films, n = 3) => films.slice(0, n).join(', ') + (films.length > n ? ` +${films.length - n}` : '');
+
+// Decades as columns, oldest on the left, gaps left in.
+function timeline(decades) {
+  const top = Math.max(...decades.map((d) => d.value), 1);
+  return h(
+    'div.timeline',
+    { role: 'table', 'aria-label': 'Films of the Week by decade' },
+    decades.map((d, i) =>
+      h(
+        'div.tl-col' + (d.value === top ? '.lead' : ''),
+        { role: 'row', title: d.value ? `${d.decade}s: ${d.value} film${d.value === 1 ? '' : 's'}: ${d.films.join(', ')}` : `${d.decade}s: none` },
+        h('span.tl-value', { role: 'cell' }, d.value ? String(d.value) : ''),
+        h('span.tl-bar', { style: `height:${(d.value / top) * 100}%;animation-delay:${i * 40}ms` }),
+        h('span.tl-label', { role: 'cell' }, d.label)
+      )
+    )
+  );
+}
+
+// Everything built on the stored TMDB details.
+function filmSections(f, out) {
+  if (!f || !f.enriched) return;
+  const n = f.films;
+  if (f.genreMix.length) {
+    const g = f.genreMix[0];
+    const odds = f.genreOdds;
+    out.push(
+      section(
+        'Genre',
+        `${g.label} led the way: ${g.value} of our ${n} Films of the Week.` +
+          (odds.length > 1 ? ` When it came to the vote, ${odds[0].label} won ${pct(odds[0].rate)} of the time and ${odds[odds.length - 1].label} only ${pct(odds[odds.length - 1].rate)}.` : ''),
+        h('div.label', 'What we watched'),
+        bars(f.genreMix.slice(0, 10).map((x) => ({ ...x })), { sub: (r) => listFilms(r.films) }),
+        odds.length
+          ? h(
+              'div',
+              h('div.label.gap', 'Win rate when it was up for the week'),
+              bars(odds.map((o) => ({ label: o.label, value: o.rate, o })), { format: pct, max: 1, sub: (r) => `won ${r.o.won} of ${r.o.nominated}` })
+            )
+          : null
+      )
+    );
+  }
+  const c = f.critics;
+  if (c)
+    out.push(
+      section(
+        'Critics vs club',
+        `The week went to TMDB's highest-rated film only ${c.agreed} times in ${c.weeks}. We march to our own beat.`,
+        h(
+          'div.tiles',
+          tile(c.avgWinner.toFixed(2), 'average TMDB rating of the films we picked'),
+          tile(c.avgLoser.toFixed(2), 'average for the films we passed on'),
+          ...c.upsets.map((u) =>
+            tile(`−${u.gap.toFixed(1)}`, `Upset: ${u.winner} (${u.winnerRating.toFixed(1)}) beat ${u.loser} (${u.loserRating.toFixed(1)})`, { sub: `${u.week} · ${u.theme}`, img: posterImg(u.winner) })
+          )
+        )
+      )
+    );
+  const m = f.money;
+  if (m && m.known)
+    out.push(
+      section(
+        'Follow the money',
+        `Our Films of the Week cost about ${money(m.totalBudget)} to make and took ${money(m.totalRevenue)} at the box office.` +
+          (m.comparable ? ` ${m.flops} of ${m.comparable} never made their budget back.` : ''),
+        h(
+          'div.tiles',
+          m.biggestBudget ? tile(money(m.biggestBudget.budget), `Biggest budget: ${m.biggestBudget.title}`, { img: posterImg(m.biggestBudget.title) }) : null,
+          m.smallestBudget ? tile(money(m.smallestBudget.budget), `Smallest budget: ${m.smallestBudget.title}`, { img: posterImg(m.smallestBudget.title) }) : null,
+          m.biggestGross ? tile(money(m.biggestGross.revenue), `Biggest box office: ${m.biggestGross.title}`, { img: posterImg(m.biggestGross.title) }) : null,
+          m.bestReturn ? tile(`×${m.bestReturn.multiple}`, `Best return: ${m.bestReturn.title}`, { sub: `${money(m.bestReturn.budget)} in, ${money(m.bestReturn.revenue)} back`, img: posterImg(m.bestReturn.title) }) : null
+        ),
+        h('p.meta', `Budgets are known for ${m.known} of ${n} films.`)
+      )
+    );
+  if (f.countries.length)
+    out.push(
+      section(
+        'Around the world',
+        `${f.nonEnglish} of ${n} weren't in English. We covered ${f.languageCount} languages and ${f.countryCount} countries.`,
+        h('div.label', 'Countries'),
+        bars(f.countries, { sub: (r) => listFilms(r.films) }),
+        h('div.label.gap', 'Original language'),
+        bars(f.languages)
+      )
+    );
+  if (f.studios.length)
+    out.push(
+      section(
+        'Studios',
+        `${f.studios[0].label} had a hand in ${f.studios[0].value} Films of the Week.`,
+        bars(f.studios, { sub: (r) => listFilms(r.films) })
+      )
+    );
+  const crewJobs = [
+    ['Writer', 'Writers'],
+    ['Composer', 'Composers'],
+    ['Cinematographer', 'Cinematographers'],
+    ['Editor', 'Editors'],
+  ].filter(([job]) => f.crew[job] && f.crew[job].length);
+  if (crewJobs.length)
+    out.push(
+      section(
+        'Behind the camera',
+        'The writers, composers and camera crew we kept coming back to.',
+        ...crewJobs.map(([job, title], i) => h('div', h('div.label' + (i ? '.gap' : ''), title), bars(f.crew[job], { sub: (r) => listFilms(r.films) })))
+      )
+    );
+  if (f.franchises.length || f.keywords.length)
+    out.push(
+      section(
+        'Franchises and themes',
+        f.franchises.length ? `${f.franchises.length} franchise${f.franchises.length === 1 ? '' : 's'} came up in the weekly nominations.` : 'What our films were about, by TMDB keyword.',
+        f.franchises.length
+          ? h('div', h('div.label', 'Franchises (all nominations)'), h('div.chips', f.franchises.map((x) => h('span.chip', { title: x.films.join(', ') }, `${x.label} `, h('span.sub', `×${x.value}`)))))
+          : null,
+        f.keywords.length
+          ? h('div', h('div.label.gap', 'Keywords across the Films of the Week'), h('div.chips', f.keywords.map((x) => h('span.chip', { title: x.films.join(', ') }, `${x.label} `, h('span.sub', `×${x.value}`)))))
+          : null,
+        f.certs.length ? h('div', h('div.label.gap', 'Age ratings'), bars(f.certs)) : null
+      )
+    );
+  if (f.taste.length) {
+    const oldest = [...f.taste].filter((t) => t.avgYear).sort((a, b) => a.avgYear - b.avgYear)[0];
+    const critic = [...f.taste].filter((t) => t.avgRating).sort((a, b) => b.avgRating - a.avgRating)[0];
+    out.push(
+      section(
+        'Taste profiles',
+        oldest && critic ? `${oldest.name} digs deepest into the archive. ${critic.name}'s picks have the best TMDB ratings.` : null,
+        h(
+          'div.taste',
+          f.taste.map((t) =>
+            h(
+              'div.taste-card',
+              h('div.taste-name', t.name),
+              h('div.taste-genre', t.signature || t.topGenre || '—'),
+              h('div.sub', t.signature ? 'leans more than the club' : 'favourite genre'),
+              h(
+                'dl',
+                h('dt', 'Picks'), h('dd', String(t.films)),
+                h('dt', 'Avg year'), h('dd', t.avgYear ? String(t.avgYear) : '—'),
+                h('dt', 'Avg TMDB'), h('dd', t.avgRating ? t.avgRating.toFixed(1) : '—'),
+                h('dt', 'Avg length'), h('dd', t.avgRuntime ? `${t.avgRuntime} min` : '—'),
+                h('dt', 'Not English'), h('dd', String(t.nonEnglish))
+              )
+            )
+          )
+        )
+      )
+    );
+  }
+  if (f.habits && f.habits.length) {
+    const star = f.habits.flatMap((m) => m.habits.map((x) => ({ ...x, name: m.name }))).sort((a, b) => b.score - a.score)[0];
+    out.push(
+      section(
+        'Creatures of habit',
+        star ? `${star.name}: ${star.line.charAt(0).toLowerCase() + star.line.slice(1)}.` : null,
+        h(
+          'div.habits',
+          f.habits.map((m) =>
+            h(
+              'div.habit-row',
+              h('div.habit-name', m.name, h('span.sub', `${m.picks} picks`)),
+              h('ul', m.habits.map((x) => h('li', { title: x.films.join(', ') }, x.line)))
+            )
+          )
+        ),
+        h(
+          'p.meta',
+          'Patterns each member leans on much more than the rest of the club, from the weekly nominations' +
+            (f.habitsIncludeAwards ? ' and the awards nominations.' : '. Award nominations join in once Scott reveals who nominated what.')
+        )
+      )
+    );
+  }
+  if (f.awardStudios.length)
+    out.push(
+      section(
+        'Award winners, traced back',
+        'The studios and genres behind the films that have won an award so far.',
+        h('div.label', 'Studios'),
+        bars(f.awardStudios, { format: (v) => `${v} award${v === 1 ? '' : 's'}`, sub: (r) => listFilms(r.films, 2) }),
+        f.awardGenres.length ? h('div', h('div.label.gap', 'Genres'), bars(f.awardGenres, { format: (v) => `${v} award${v === 1 ? '' : 's'}` })) : null
+      )
+    );
+}
+
 function section(title, headline, ...body) {
   return h('div.card.stat-card', h('h2', title), headline ? h('p.headline', headline) : null, ...body);
 }
@@ -895,7 +1085,12 @@ async function renderStats() {
       section(
         'What we watched',
         w.medianYear ? `The typical Film of the Week came out around ${w.medianYear}. The oldest was ${w.oldest.title} (${w.oldest.year}).` : null,
-        bars(w.decades, { format: (v) => `${v} film${v === 1 ? '' : 's'}`, max: Math.max(...w.decades.map((d) => d.value)) }),
+        s.films && s.films.decades.length
+          ? timeline(s.films.decades)
+          : bars(w.decades, { format: (v) => `${v} film${v === 1 ? '' : 's'}`, max: Math.max(...w.decades.map((d) => d.value)) }),
+        s.films && s.films.age
+          ? h('p.meta', `On average a Film of the Week was ${s.films.age.average} years old when we watched it. ${s.films.age.pre1990} came out before 1990.`)
+          : null,
         h(
           'div.tiles',
           w.longest ? tile(`${w.longest.runtime} min`, `Longest: ${w.longest.title}`, { img: posterImg(w.longest.title) }) : null,
@@ -906,6 +1101,7 @@ async function renderStats() {
         w.matched < w.of ? h('p.meta', `Based on the ${w.matched} of ${w.of} films matched on TMDB.`) : null
       )
     );
+    filmSections(s.films, out);
     if (w.actors.length)
       out.push(
         section(
