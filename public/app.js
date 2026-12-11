@@ -823,34 +823,7 @@ async function renderAdmin() {
       )
     ),
     h('h2.section-title', 'Posters'),
-    (() => {
-      const t = h('input', { type: 'text', placeholder: 'Title as it appears on the site', maxLength: 200 });
-      const id = h('input', { type: 'text', placeholder: 'TMDB link or id', maxLength: 200 });
-      return h(
-        'div.card',
-        h('p.blurb', 'Posters and film details come from TMDB. If a film picked up the wrong one, find the right film on themoviedb.org and paste its link here.'),
-        h(
-          'form.row',
-          {
-            onsubmit: async (e) => {
-              e.preventDefault();
-              try {
-                const r = await api('POST', '/api/admin/meta', { title: t.value, tmdb: id.value }, true);
-                toast(`Matched to ${r.title}${r.year ? ' (' + r.year + ')' : ''}`);
-                t.value = id.value = '';
-                metaLoadedAt = 0;
-                await load();
-              } catch (err) {
-                toast(err.message, true);
-              }
-            },
-          },
-          t,
-          id,
-          h('button', { type: 'submit' }, 'Fix poster')
-        )
-      );
-    })(),
+    h('div.card', { id: 'poster-report' }, h('p.empty', 'Checking posters…')),
     h('h2.section-title', 'Start over'),
     h(
       'div.card',
@@ -870,6 +843,81 @@ async function renderAdmin() {
       )
     ),
     h('p', h('button.ghost', { onclick: () => { sessionStorage.removeItem('adminPin'); renderAdmin(); } }, 'Lock admin'))
+  );
+  renderPosterReport();
+}
+
+// Admin: which films matched on TMDB, with a fix box on each.
+async function renderPosterReport() {
+  const box = document.getElementById('poster-report');
+  if (!box) return;
+  let rep;
+  try {
+    rep = await api('GET', '/api/admin/meta-report', null, true);
+  } catch (err) {
+    box.replaceChildren(h('p.empty', err.message));
+    return;
+  }
+  if (!rep.enabled) {
+    box.replaceChildren(h('p.blurb', 'Posters are off: add TMDB_API_KEY to the service variables in Railway.'));
+    return;
+  }
+  const fixRow = (f) => {
+    const link = h('input', { type: 'text', placeholder: 'Paste themoviedb.org/movie/… link', maxLength: 200 });
+    return h(
+      'form.fix-row',
+      {
+        onsubmit: async (e) => {
+          e.preventDefault();
+          try {
+            const r = await api('POST', '/api/admin/meta', { title: f.title, tmdb: link.value }, true);
+            toast(`${f.title} → ${r.title}${r.year ? ' (' + r.year + ')' : ''}`);
+            metaLoadedAt = 0;
+            await loadMeta();
+            renderHero();
+            renderPosterReport();
+          } catch (err) {
+            toast(err.message, true);
+          }
+        },
+      },
+      link,
+      h('button.small', { type: 'submit' }, 'Fix')
+    );
+  };
+  const searchLink = (f) =>
+    h('a', { href: 'https://www.themoviedb.org/search/movie?query=' + encodeURIComponent(f.searched.query), target: '_blank', rel: 'noopener' }, 'Search TMDB ↗');
+  const unmatched = rep.films.filter((f) => f.status === 'unmatched');
+  const matched = rep.films.filter((f) => f.status === 'matched');
+  const pending = rep.films.filter((f) => f.status === 'pending');
+  const rows = (list, showMatch) =>
+    list.map((f) =>
+      h(
+        'div.report-row',
+        f.poster ? h('img.thumb', { src: IMG + 'w92' + f.poster, alt: '', loading: 'lazy' }) : h('span.thumb.blank', '?'),
+        h(
+          'div.report-text',
+          h('b', f.title),
+          showMatch
+            ? h('span.sub', `→ ${f.tmdbTitle || '?'}${f.year ? ' (' + f.year + ')' : ''}${f.pinned ? ' · fixed by hand' : ''}`)
+            : h('span.sub', `Searched for “${f.searched.query}”${f.searched.year ? ' (' + f.searched.year + ')' : ''} · `, searchLink(f)),
+          fixRow(f)
+        )
+      )
+    );
+  box.replaceChildren(
+    h(
+      'p.blurb',
+      `${matched.length} matched · ${unmatched.length} not found` + (pending.length ? ` · ${pending.length} still being looked up (refresh in a minute)` : '')
+    ),
+    unmatched.length
+      ? h('div', h('div.label', 'Not found on TMDB'), rows(unmatched, false))
+      : h('p.status-ok', 'Every film found a match.'),
+    h(
+      'details',
+      h('summary', `Check every match (${matched.length}): wrong poster? paste the right link`),
+      ...rows(matched, true)
+    )
   );
 }
 

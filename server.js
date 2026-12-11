@@ -605,6 +605,25 @@ app.post(
   })
 );
 
+// Every film title the site knows about and how it matched on TMDB.
+app.get(
+  '/api/admin/meta-report',
+  requireAdmin,
+  wrap(async (req, res) => {
+    const { rows: extra } = await pool.query('SELECT title FROM extra_films');
+    const { rows: labels } = await pool.query(
+      `SELECT n.label, c.kind FROM nominations n JOIN categories c ON c.id = n.category_id
+       UNION SELECT n.label, c.kind FROM nominees n JOIN categories c ON c.id = n.category_id`
+    );
+    const titles = [
+      ...films.flatMap((w) => w.films.map((f) => f.title)),
+      ...extra.map((e) => e.title),
+      ...labels.flatMap((l) => filmsInLabel(l.label, l.kind)),
+    ];
+    res.json({ enabled: meta.enabled, pending: meta.pending(), films: await meta.report(titles) });
+  })
+);
+
 // Fix a wrong poster: pin a title to a TMDB id or link.
 app.post(
   '/api/admin/meta',
